@@ -54,53 +54,6 @@ export class ActivityMemberService {
     return [members, count]
   }
 
-  async create(member: Partial<ActivityMemberEntity>): Promise<ActivityMemberEntity> {
-    const result = await this.repository.save(this.repository.create(member))
-    this.notificationService
-      .notifyActivityMemberBeingCreated(
-        await this.view.find({
-          where: {
-            memberId: result.id,
-            activityId: member.activityId,
-          },
-        })
-      )
-      .catch((error) => {
-        this.logger.error('Failed to send notification', error)
-      })
-    return result
-  }
-
-  async update(activityId: string, input: Partial<ActivityMemberEntity>[]): Promise<ActivityMemberEntity[]> {
-    const oldViews = await this.view.find({ where: { activityId, memberId: Not(IsNull()) } })
-
-    const members = await this.dataSource.transaction(async (manager) => {
-      await manager.delete(ActivityMemberEntity, { activityId })
-      const members = input.map((member) => {
-        return manager.create(ActivityMemberEntity, {
-          ...member,
-          activityId,
-        } as ActivityMemberEntity)
-      })
-      return manager.save(members)
-    })
-
-    const newViews = await this.view.find({ where: { activityId, memberId: Not(IsNull()) } })
-
-    const insertion = newViews.filter((member) => !oldViews.some((old) => old.id === member.id))
-    if (insertion.length) {
-      this.notificationService.notifyActivityMemberBeingCreated(insertion).catch((error) => {
-        this.logger.error('Failed to send notification', error)
-      })
-    }
-
-    return members
-  }
-
-  async delete(activityId: string, activityMemberId: string): Promise<void> {
-    await this.repository.delete({ activityId, id: activityMemberId })
-  }
-
   async isMember(activityId: string, userId: string): Promise<boolean> {
     const result = await this.view.findOne({
       where: { activityId, id: userId },

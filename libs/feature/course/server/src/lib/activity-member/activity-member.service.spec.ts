@@ -61,58 +61,6 @@ describe('ActivityMemberService', () => {
     })
   })
 
-  describe('create', () => {
-    it('devrait créer le membre et notifier', async () => {
-      const member = { id: 'm1' } as ActivityMemberEntity
-      repository.create.mockReturnValue(member)
-      repository.save.mockResolvedValue(member)
-      view.find.mockResolvedValue([])
-
-      const result = await service.create({ activityId: 'activity-1' })
-
-      expect(notificationService.notifyActivityMemberBeingCreated).toHaveBeenCalled()
-      expect(result).toBe(member)
-    })
-  })
-
-  describe('update', () => {
-    it('devrait remplacer les membres et notifier les nouveaux', async () => {
-      view.find.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'new-1' }] as ActivityMemberView[])
-
-      const manager = {
-        delete: jest.fn(),
-        create: jest.fn((_entity, data) => data),
-        save: jest.fn((data) => Promise.resolve(data)),
-      }
-      dataSource.transaction.mockImplementation((fn) => fn(manager))
-
-      await service.update('activity-1', [{ userId: 'u1' }])
-
-      expect(manager.delete).toHaveBeenCalledWith(ActivityMemberEntity, { activityId: 'activity-1' })
-      expect(notificationService.notifyActivityMemberBeingCreated).toHaveBeenCalledWith([{ id: 'new-1' }])
-    })
-
-    it('ne devrait pas notifier si aucun nouveau membre', async () => {
-      const same = [{ id: 'same-1' }] as ActivityMemberView[]
-      view.find.mockResolvedValueOnce(same).mockResolvedValueOnce(same)
-
-      const manager = { delete: jest.fn(), create: jest.fn(), save: jest.fn().mockResolvedValue([]) }
-      dataSource.transaction.mockImplementation((fn) => fn(manager))
-
-      await service.update('activity-1', [])
-
-      expect(notificationService.notifyActivityMemberBeingCreated).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('delete', () => {
-    it('devrait supprimer le membre', async () => {
-      await service.delete('activity-1', 'm1')
-
-      expect(repository.delete).toHaveBeenCalledWith({ activityId: 'activity-1', id: 'm1' })
-    })
-  })
-
   describe('isMember', () => {
     it('devrait retourner true si trouvé', async () => {
       view.findOne.mockResolvedValue({} as ActivityMemberView)
