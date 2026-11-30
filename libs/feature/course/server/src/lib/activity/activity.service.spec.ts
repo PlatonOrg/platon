@@ -12,6 +12,7 @@ import { ActivityMemberView } from '../activity-member/activity-member.view'
 import { CourseGroupMemberEntity } from '../course-group-member/course-group-member.entity'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityDatesService } from './activity-dates.service'
+import { ActivityGroupEntity } from '../activity-group/activity-group.entity'
 import { ActivityEntity } from './activity.entity'
 import { ActivityService } from './activity.service'
 import { ON_RELOAD_ACTIVITY_EVENT } from './activity.event'
@@ -23,11 +24,12 @@ describe('ActivityService', () => {
   let repository: MockRepository<ActivityEntity>
   let resourceRepository: MockRepository<ResourceEntity>
   let courseGroupMemberRepository: MockRepository<CourseGroupMemberEntity>
+  let activityGroupRepository: MockRepository<ActivityGroupEntity>
   let fileService: jest.Mocked<Pick<ResourceFileService, 'compile'>>
   let eventService: jest.Mocked<Pick<EventService, 'emit'>>
   let databaseService: jest.Mocked<Pick<DatabaseService, 'resolveVirtualColumns'>>
   let notificationService: jest.Mocked<Pick<CourseNotificationService, 'notifyActivityBeingClosed'>>
-  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isPrivateMember' | 'isMember'>>
+  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'hasWritePermission'>>
   let activityDatesService: jest.Mocked<
     Pick<ActivityDatesService, 'updateActivitiesDates' | 'reopenOrCloseAllRestrictions'>
@@ -51,11 +53,12 @@ describe('ActivityService', () => {
     resourceRepository = mockRepository<ResourceEntity>()
     resourceRepository.find.mockResolvedValue([])
     courseGroupMemberRepository = mockRepository<CourseGroupMemberEntity>()
+    activityGroupRepository = mockRepository<ActivityGroupEntity>()
     fileService = { compile: jest.fn() }
     eventService = { emit: jest.fn() }
     databaseService = { resolveVirtualColumns: jest.fn().mockResolvedValue(undefined) }
     notificationService = { notifyActivityBeingClosed: jest.fn().mockResolvedValue(undefined) }
-    activityMemberService = { isPrivateMember: jest.fn(), isMember: jest.fn() }
+    activityMemberService = { isMember: jest.fn() }
     courseMemberService = { hasWritePermission: jest.fn().mockResolvedValue(false) }
     activityDatesService = {
       updateActivitiesDates: jest.fn().mockResolvedValue({ start: undefined, end: undefined }),
@@ -79,6 +82,7 @@ describe('ActivityService', () => {
         { provide: getRepositoryToken(ActivityEntity), useValue: repository },
         { provide: getRepositoryToken(ResourceEntity), useValue: resourceRepository },
         { provide: getRepositoryToken(CourseGroupMemberEntity), useValue: courseGroupMemberRepository },
+        { provide: getRepositoryToken(ActivityGroupEntity), useValue: activityGroupRepository },
         { provide: ActivityGroupService, useValue: activityGroupService },
         { provide: ResourceService, useValue: resourceService },
       ],
@@ -92,6 +96,25 @@ describe('ActivityService', () => {
   })
 
   describe('search', () => {
+    beforeEach(() => {
+      const subQb = {
+        select: jest.fn().mockReturnThis(),
+        leftJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('SELECT user_id'),
+      }
+      courseGroupMemberRepository.createQueryBuilder.mockReturnValue(subQb as never)
+
+      const activityGroupSubQb = {
+        select: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('SELECT activity_group_id'),
+      }
+
+      activityGroupRepository.createQueryBuilder.mockReturnValue(activityGroupSubQb as never)
+    })
+
     it('devrait utiliser une requête simple pour un utilisateur ayant le droit effectif d’écriture du cours', async () => {
       courseMemberService.hasWritePermission.mockResolvedValue(true)
       const qb = mockSelectQueryBuilder<ActivityEntity>()
@@ -109,14 +132,6 @@ describe('ActivityService', () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
       qb.getManyAndCount.mockResolvedValue([[], 0])
       repository.createQueryBuilder.mockReturnValue(qb)
-      const subQb = {
-        select: jest.fn().mockReturnThis(),
-        leftJoin: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getQuery: jest.fn().mockReturnValue('SELECT user_id'),
-      }
-      courseGroupMemberRepository.createQueryBuilder.mockReturnValue(subQb as never)
 
       await service.search('course-1')
 
@@ -135,14 +150,6 @@ describe('ActivityService', () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
       qb.getManyAndCount.mockResolvedValue([[buildActivity(), buildActivity({ id: 'activity-2' })], 2])
       repository.createQueryBuilder.mockReturnValue(qb)
-      const subQb = {
-        select: jest.fn().mockReturnThis(),
-        leftJoin: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getQuery: jest.fn().mockReturnValue('SELECT user_id'),
-      }
-      courseGroupMemberRepository.createQueryBuilder.mockReturnValue(subQb as never)
 
       await service.search('course-1')
 
@@ -156,14 +163,6 @@ describe('ActivityService', () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
       qb.getManyAndCount.mockResolvedValue([[], 0])
       repository.createQueryBuilder.mockReturnValue(qb)
-      const subQb = {
-        select: jest.fn().mockReturnThis(),
-        leftJoin: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getQuery: jest.fn().mockReturnValue('SELECT user_id'),
-      }
-      courseGroupMemberRepository.createQueryBuilder.mockReturnValue(subQb as never)
 
       await service.search('course-1')
 
@@ -183,6 +182,24 @@ describe('ActivityService', () => {
       expect(qb.andWhere).toHaveBeenCalledWith(`section_id = :sectionId`, { sectionId: 'section-1' })
       expect(qb.andWhere).toHaveBeenCalledWith(`is_challenge = :isChallenge`, { isChallenge: true })
     })
+
+    it('devrait utiliser le repository ActivityGroupEntity pour créer la sous-requête des groupes', async () => {
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      qb.getManyAndCount.mockResolvedValue([[], 0])
+      repository.createQueryBuilder.mockReturnValue(qb)
+
+      const activityGroupSubQb = {
+        select: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('SELECT activity_group_id'),
+      }
+      activityGroupRepository.createQueryBuilder.mockReturnValue(activityGroupSubQb as never)
+
+      await service.search('course-1')
+      expect(activityGroupRepository.createQueryBuilder).toHaveBeenCalledWith('activityGroup')
+      expect(activityGroupSubQb.select).toHaveBeenCalledWith('activityGroup.id')
+      expect(activityGroupSubQb.where).toHaveBeenCalledWith('activityGroup.activity_id = activity.id')
+    })
   })
 
   describe('findByIdForUser', () => {
@@ -199,7 +216,6 @@ describe('ActivityService', () => {
       const activity = buildActivity({ creatorId: 'user-1' })
       qb.getOne.mockResolvedValue(activity)
       repository.createQueryBuilder.mockReturnValue(qb)
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
@@ -227,7 +243,6 @@ describe('ActivityService', () => {
       qb.getOne.mockResolvedValue(activity)
       repository.createQueryBuilder.mockReturnValue(qb)
       // La vérification d'appartenance échoue pour cet utilisateur.
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
@@ -241,25 +256,11 @@ describe('ActivityService', () => {
       const activity = buildActivity({ creatorId: 'someone-else' })
       qb.getOne.mockResolvedValue(activity)
       repository.createQueryBuilder.mockReturnValue(qb)
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
 
       await expect(service.findByIdForUser('activity-1', request.user)).rejects.toBeInstanceOf(ForbiddenResponse)
-    })
-
-    it('devrait autoriser un membre privé', async () => {
-      const qb = mockSelectQueryBuilder<ActivityEntity>()
-      const activity = buildActivity({ creatorId: 'someone-else' })
-      qb.getOne.mockResolvedValue(activity)
-      repository.createQueryBuilder.mockReturnValue(qb)
-      activityMemberService.isPrivateMember.mockResolvedValue(true)
-      activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
-      activityMemberService.isMember.mockResolvedValue(false)
-      activityGroupService.numberOfGroups.mockResolvedValue(0)
-
-      await expect(service.findByIdForUser('activity-1', request.user)).resolves.toBe(activity)
     })
   })
 

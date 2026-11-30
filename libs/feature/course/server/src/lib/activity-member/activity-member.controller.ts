@@ -13,6 +13,7 @@ import { ActivityService } from '../activity/activity.service'
 import { ActivityMemberDTO, CreateActivityMemberDTO } from './activity-member.dto'
 import { ActivityMemberService } from './activity-member.service'
 import { CourseMemberService } from '../course-member/course-member.service'
+import { ActivityMemberViewDTO } from './activity-member-view.dto'
 
 @ApiBearerAuth()
 @Controller('activities/:activityId/members')
@@ -25,11 +26,11 @@ export class ActivityMemberController {
   ) {}
 
   @Get()
-  async search(@UUIDParam('activityId') activityId: string): Promise<ListResponse<ActivityMemberDTO>> {
+  async search(@UUIDParam('activityId') activityId: string): Promise<ListResponse<ActivityMemberViewDTO>> {
     const [items, total] = await this.activityMemberService.search(activityId)
     return new ListResponse({
       total,
-      resources: Mapper.mapAll(items, ActivityMemberDTO),
+      resources: Mapper.mapAll(items, ActivityMemberViewDTO),
     })
   }
 }

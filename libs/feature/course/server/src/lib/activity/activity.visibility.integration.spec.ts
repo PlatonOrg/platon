@@ -59,43 +59,23 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     sectionRepo = dataSource.getRepository(CourseSectionEntity)
     activityRepo = dataSource.getRepository(ActivityEntity)
 
-    const fileService = {
-      compile: jest.fn(),
-    }
+    const fileService = { compile: jest.fn() }
 
-    const eventService = {
-      emit: jest.fn(),
-    }
+    const eventService = { emit: jest.fn() }
 
-    const databaseService = {
-      resolveVirtualColumns: jest.fn().mockResolvedValue(undefined),
-    }
+    const databaseService = { resolveVirtualColumns: jest.fn().mockResolvedValue(undefined) }
 
-    const notificationService = {
-      notifyActivityBeingClosed: jest.fn().mockResolvedValue(undefined),
-    }
+    const notificationService = { notifyActivityBeingClosed: jest.fn().mockResolvedValue(undefined) }
 
-    const activityMemberService = {
-      isPrivateMember: jest.fn(),
-      isMember: jest.fn(),
-    }
+    const activityMemberService = { isMember: jest.fn() }
 
-    const activityDatesService = {
-      updateActivitiesDates: jest.fn().mockResolvedValue(undefined),
-    }
+    const activityDatesService = { updateActivitiesDates: jest.fn().mockResolvedValue(undefined) }
 
-    const activityGroupService = {
-      isUserInActivityGroup: jest.fn(),
-      numberOfGroups: jest.fn(),
-    }
+    const activityGroupService = { isUserInActivityGroup: jest.fn(), numberOfGroups: jest.fn() }
 
-    const resourceService = {
-      findByIdOrCode: jest.fn(),
-    }
+    const resourceService = { findByIdOrCode: jest.fn() }
 
-    const resourceRepository = {
-      find: jest.fn().mockResolvedValue([]),
-    }
+    const resourceRepository = { find: jest.fn().mockResolvedValue([]) }
 
     moduleRef = await Test.createTestingModule({
       providers: [
@@ -119,6 +99,10 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
         {
           provide: getRepositoryToken(CourseGroupMemberEntity),
           useValue: dataSource.getRepository(CourseGroupMemberEntity),
+        },
+        {
+          provide: getRepositoryToken(ActivityGroupEntity),
+          useValue: dataSource.getRepository(ActivityGroupEntity),
         },
         { provide: ActivityGroupService, useValue: activityGroupService },
         { provide: ResourceService, useValue: resourceService },

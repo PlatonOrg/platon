@@ -10,13 +10,13 @@ describe('LeaderboardController', () => {
   let controller: LeaderboardController
   let service: jest.Mocked<Pick<LeaderboardService, 'ofCourse' | 'ofActivity'>>
   let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'isMember'>>
-  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember' | 'isPrivateMember'>>
+  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let activityGroupService: jest.Mocked<Pick<ActivityGroupService, 'isUserInActivityGroup' | 'numberOfGroups'>>
 
   beforeEach(async () => {
     service = { ofCourse: jest.fn(), ofActivity: jest.fn() }
     courseMemberService = { isMember: jest.fn() }
-    activityMemberService = { isMember: jest.fn(), isPrivateMember: jest.fn() }
+    activityMemberService = { isMember: jest.fn() }
     activityGroupService = { isUserInActivityGroup: jest.fn(), numberOfGroups: jest.fn() }
 
     const module = await Test.createTestingModule({
@@ -64,12 +64,10 @@ describe('LeaderboardController', () => {
 
       await controller.ofActivity(req, 'activity-1')
 
-      expect(activityMemberService.isPrivateMember).toHaveBeenCalled()
       expect(service.ofActivity).toHaveBeenCalledWith('activity-1', undefined)
     })
 
     it('devrait lever une ForbiddenResponse pour un étudiant non membre', async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
@@ -78,21 +76,7 @@ describe('LeaderboardController', () => {
       await expect(controller.ofActivity(req, 'activity-1')).rejects.toBeInstanceOf(ForbiddenResponse)
     })
 
-    it('devrait autoriser un membre privé même étudiant', async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(true)
-      activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
-      activityMemberService.isMember.mockResolvedValue(false)
-      activityGroupService.numberOfGroups.mockResolvedValue(0)
-      service.ofActivity.mockResolvedValue([{ rank: 1 } as unknown as ActivityLeaderboardEntry])
-      const req = { user: { id: 'student-1', role: UserRoles.student } } as IRequest
-
-      const result = await controller.ofActivity(req, 'activity-1')
-
-      expect(result.total).toBe(1)
-    })
-
     it('devrait autoriser un membre standard sans groupe sur une activité sans groupes', async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(0)

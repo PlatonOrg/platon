@@ -66,6 +66,8 @@ export class ActivityService {
     private readonly repository: Repository<ActivityEntity>,
     @InjectRepository(ResourceEntity)
     private readonly resourceRepository: Repository<ResourceEntity>,
+    @InjectRepository(ActivityGroupEntity)
+    private readonly activityGroupRepository: Repository<ActivityGroupEntity>,
     @InjectRepository(CourseGroupMemberEntity)
     private readonly courseGroupMemberRepository: Repository<CourseGroupMemberEntity>,
     private readonly activityGroupService: ActivityGroupService,
@@ -137,13 +139,12 @@ export class ActivityService {
     const hasWriteRight = await this.courseMemberService.hasWritePermission(activity.courseId, user)
     if (!hasWriteRight) {
       if (await this.isHidden(id)) throw new NotFoundResponse(`Activity ${id} not found.`)
-      const [isPrivateMember, isInGroup, isMember, numGroups] = await Promise.all([
-        this.activityMemberService.isPrivateMember(id, user.id),
+      const [isInGroup, isMember, numGroups] = await Promise.all([
         this.activityGroupService.isUserInActivityGroup(id, user.id),
         this.activityMemberService.isMember(id, user.id),
         this.activityGroupService.numberOfGroups(id),
       ])
-      if (!(isPrivateMember || isInGroup || (isMember && numGroups === 0))) {
+      if (!(isInGroup || (isMember && numGroups === 0))) {
         throw new ForbiddenResponse(`You are not a member of this activity`)
       }
     }
@@ -532,17 +533,25 @@ export class ActivityService {
     })
   }
 
+  /** Return all the group of the activity*/
+  private createActivityGroupSubQuery(): SelectQueryBuilder<ActivityGroupEntity> {
+    return this.activityGroupRepository
+      .createQueryBuilder('activityGroup')
+      .select('activityGroup.id')
+      .where('activityGroup.activity_id = activity.id')
+  }
+
   private withMemberClause(qb: SelectQueryBuilder<ActivityEntity>, user: User | string) {
     const userId = typeof user === 'string' ? user : user.id
-    const userGroupsSubQuery = this.createUserGroupSubQuery()
+    const userGroupsSubQuery = this.createUserGroupSubQuery() // users in groups
+    const activityGroupsSubQuery = this.createActivityGroupSubQuery() // groups for the activity (a  group can have 0 users)
     return qb.andWhere(
       new Brackets((qb) => {
         qb.where('activity.creator_id = :userId', { userId })
-          .orWhere('member.member_id IS NOT NULL')
           .orWhere(':userId IN (' + userGroupsSubQuery.getQuery() + ')', {
             userId,
           })
-          .orWhere('member.id IS NOT NULL AND NOT EXISTS (' + userGroupsSubQuery.getQuery() + ')')
+          .orWhere('member.id IS NOT NULL AND NOT EXISTS (' + activityGroupsSubQuery.getQuery() + ')')
       })
     )
   }

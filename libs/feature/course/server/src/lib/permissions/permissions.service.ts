@@ -69,14 +69,13 @@ export class CoursePermissionsService {
       throw new NotFoundResponse(`Activity not found.`) // hidden and user is a student
     }
 
-    const [isPrivateMember, isInGroup, isMember, numGroups] = await Promise.all([
-      this.activityMemberService.isPrivateMember(activityEntity.id, req.user.id),
+    const [isInGroup, isMember, numGroups] = await Promise.all([
       this.activityGroupService.isUserInActivityGroup(activityEntity.id, req.user.id),
       this.activityMemberService.isMember(activityEntity.id, req.user.id),
       this.activityGroupService.numberOfGroups(activityEntity.id),
     ])
 
-    if (!(isPrivateMember || isInGroup || (isMember && numGroups === 0))) {
+    if (!(isInGroup || (isMember && numGroups === 0))) {
       throw new ForbiddenResponse('You are not a member of this activity')
     }
 

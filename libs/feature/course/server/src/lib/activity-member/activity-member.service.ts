@@ -37,37 +37,17 @@ export class ActivityMemberService {
     return Optional.ofNullable(member)
   }
 
-  async search(activityId: string): Promise<[ActivityMemberEntity[], number]> {
-    const query = this.repository.createQueryBuilder('amember')
-    query.leftJoinAndSelect('amember.user', 'user')
-    query.leftJoinAndSelect('amember.member', 'member')
-    query.leftJoinAndSelect('member.group', 'group')
-    query.leftJoinAndSelect('group.users', 'groupusers')
-
-    query.where('activity_id = :activityId', { activityId })
-
-    const [members, count] = await query.getManyAndCount()
-    members.forEach((member) => {
-      member.user = member.user?.id ? member.user : undefined
+  async search(activityId: string): Promise<[ActivityMemberView[], number]> {
+    return this.view.findAndCount({
+      where: { activityId },
     })
-
-    return [members, count]
   }
 
   async isMember(activityId: string, userId: string): Promise<boolean> {
     const result = await this.view.findOne({
       where: { activityId, id: userId },
+      select: { id: true },
     })
     return result != null
-  }
-
-  async isPrivateMember(activityId: string, userId: string): Promise<boolean> {
-    const result = await this.view.findOne({
-      where: { activityId, id: userId },
-    })
-    if (result == null) {
-      return false
-    }
-    return result.memberId != null
   }
 }

@@ -67,6 +67,19 @@ export interface ActivityMember {
   readonly member: CourseMember
 }
 
+export interface ActivityMemberView {
+  readonly id: string
+  readonly activityId: string
+  readonly activityName: string
+  readonly courseId: string
+  readonly courseName: string
+  readonly username: string
+  readonly firstName: string
+  readonly lastName: string
+  readonly email: string
+  readonly role: CourseMemberRoles
+}
+
 export interface CreateActivityMember {
   readonly userId?: string
   readonly memberId?: string

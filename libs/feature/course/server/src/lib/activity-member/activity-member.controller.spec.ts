@@ -8,6 +8,7 @@ import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityMemberController } from './activity-member.controller'
 import { ActivityMemberEntity } from './activity-member.entity'
 import { ActivityMemberService } from './activity-member.service'
+import { ActivityMemberView, CourseMemberRoles } from '@platon/feature/course/common'
 
 describe('ActivityMemberController', () => {
   let controller: ActivityMemberController
@@ -43,12 +44,34 @@ describe('ActivityMemberController', () => {
   })
 
   describe('search', () => {
-    it('devrait retourner la liste mappée', async () => {
-      memberService.search.mockResolvedValue([[{ id: 'm1' } as ActivityMemberEntity], 1])
+    it('devrait retourner la liste des membres de la vue', async () => {
+      const members = [
+        {
+          id: 'user-1',
+          activityId: 'activity-1',
+          username: 'student1',
+          role: CourseMemberRoles.student,
+        },
+      ] as ActivityMemberView[]
 
+      memberService.search.mockResolvedValue([members, 1])
       const result = await controller.search('activity-1')
-
+      expect(memberService.search).toHaveBeenCalledWith('activity-1')
       expect(result.total).toBe(1)
+      expect(result.resources).toHaveLength(1)
+      expect(result.resources[0]).toMatchObject({
+        id: 'user-1',
+        activityId: 'activity-1',
+        username: 'student1',
+        role: CourseMemberRoles.student,
+      })
+    })
+
+    it('devrait retourner une liste vide', async () => {
+      memberService.search.mockResolvedValue([[], 0])
+      const result = await controller.search('activity-1')
+      expect(result.total).toBe(0)
+      expect(result.resources).toEqual([])
     })
   })
 })

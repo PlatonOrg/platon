@@ -47,7 +47,7 @@ describe('Activity permissions integration', () => {
     Pick<CourseMemberService, 'getByUserIdAndCourseId' | 'hasWritePermission' | 'isMember'>
   >
   let courseGroupService: jest.Mocked<Pick<CourseGroupService, 'isMember'>>
-  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isPrivateMember' | 'isMember'>>
+  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let activityGroupService: jest.Mocked<Pick<ActivityGroupService, 'isUserInActivityGroup' | 'numberOfGroups'>>
   let activityService: jest.Mocked<Pick<ActivityService, 'findByActivityId' | 'isHidden'>>
 
@@ -61,10 +61,9 @@ describe('Activity permissions integration', () => {
       isMember: jest.fn().mockResolvedValue(false),
     }
     courseGroupService = { isMember: jest.fn().mockResolvedValue(false) }
-    activityMemberService = {
-      isPrivateMember: jest.fn().mockResolvedValue(false),
-      isMember: jest.fn().mockResolvedValue(true),
-    }
+
+    activityMemberService = { isMember: jest.fn().mockResolvedValue(true) }
+
     activityGroupService = {
       isUserInActivityGroup: jest.fn().mockResolvedValue(false),
       numberOfGroups: jest.fn().mockResolvedValue(0),

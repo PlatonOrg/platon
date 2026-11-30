@@ -13,7 +13,7 @@ import { ActivityDatesService } from '../activity/activity-dates.service'
 describe('CoursePermissionsService', () => {
   let service: CoursePermissionsService
   let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'isMember' | 'hasWritePermission'>>
-  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isPrivateMember' | 'isMember'>>
+  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let activityGroupService: jest.Mocked<Pick<ActivityGroupService, 'isUserInActivityGroup' | 'numberOfGroups'>>
   let activityService: jest.Mocked<Pick<ActivityService, 'findByActivityId' | 'isHidden'>>
   let activityDatesService: jest.Mocked<Pick<ActivityDatesService, 'isActivityOpenForUser'>>
@@ -22,7 +22,7 @@ describe('CoursePermissionsService', () => {
 
   beforeEach(async () => {
     courseMemberService = { isMember: jest.fn(), hasWritePermission: jest.fn() }
-    activityMemberService = { isPrivateMember: jest.fn(), isMember: jest.fn() }
+    activityMemberService = { isMember: jest.fn() }
     activityGroupService = { isUserInActivityGroup: jest.fn(), numberOfGroups: jest.fn() }
     activityService = {
       findByActivityId: jest.fn(),
@@ -138,7 +138,6 @@ describe('CoursePermissionsService', () => {
 
     it("devrait résoudre l'activité par id si une string est passée", async () => {
       activityService.findByActivityId.mockResolvedValue(Optional.of(activity))
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
@@ -167,16 +166,7 @@ describe('CoursePermissionsService', () => {
       expect(activityDatesService.isActivityOpenForUser).not.toHaveBeenCalled()
     })
 
-    it('devrait passer si membre privé et activité ouverte', async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(true)
-      activityDatesService.isActivityOpenForUser.mockResolvedValue(true)
-
-      await expect(service.ensureActivityReadPermission(activity, req)).resolves.toBeUndefined()
-      expect(activityDatesService.isActivityOpenForUser).toHaveBeenCalledWith(activity, req.user)
-    })
-
     it('devrait passer si membre du groupe activité et activité ouverte', async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(true)
       activityDatesService.isActivityOpenForUser.mockResolvedValue(true)
 
@@ -184,7 +174,6 @@ describe('CoursePermissionsService', () => {
     })
 
     it("devrait passer si membre ET aucun groupe n'est associé à l'activité", async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
@@ -215,7 +204,6 @@ describe('CoursePermissionsService', () => {
         ],
       } as ActivityEntity
 
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
@@ -228,7 +216,6 @@ describe('CoursePermissionsService', () => {
     })
 
     it("devrait rejeter si membre mais que l'activité a des groupes (accès restreint au groupe)", async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(2)
@@ -237,7 +224,6 @@ describe('CoursePermissionsService', () => {
     })
 
     it('devrait rejeter si aucune des conditions ne correspond', async () => {
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)

@@ -27,6 +27,7 @@ import {
   CourseMemberRoles,
   RestrictionList,
   CreateTestMember,
+  ActivityMemberView,
 } from '@platon/feature/course/common'
 import { Observable, Subject, tap } from 'rxjs'
 import { ActivityCorrectorProvider } from '../models/activity-corrector.provider'
@@ -222,7 +223,7 @@ export class CourseService {
 
   //#region Activity Members
 
-  searchActivityMembers(activity: Activity): Observable<ListResponse<ActivityMember>> {
+  searchActivityMembers(activity: Activity): Observable<ListResponse<ActivityMemberView>> {
     return this.activityMemberProvider.search(activity)
   }
 
