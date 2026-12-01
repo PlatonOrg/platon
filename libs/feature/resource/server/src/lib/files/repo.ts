@@ -56,6 +56,18 @@ const exists = (path: string): boolean => {
   }
 }
 
+/** `segments` below `root`, or `undefined` if they lead out of it. */
+const below = (root: string, ...segments: string[]): string | undefined => {
+  const path = Path.resolve(root, ...segments)
+  return isInside(root, path) ? path : undefined
+}
+
+/** The default exercise of a circle, if the circle has one. */
+const circleDefault = (circle?: string): string | undefined => {
+  const path = circle ? below(Path.join(RESOURCES_DIR, 'circles'), circle, 'default.ple') : undefined
+  return path && fs.existsSync(path) ? path : undefined
+}
+
 export class Repo {
   private ignoreCommits = false
   private readonly resource = this.root.split('/').pop() as string
@@ -114,23 +126,14 @@ export class Repo {
             Object.entries(options.defaultFiles).map(([path, content]) => instance.touch(path, content))
           )
         } else {
-          let src = undefined
-          const parentCircleDefault = options?.parentCircle
-            ? Path.join(RESOURCES_DIR, 'circles', options?.parentCircle, 'default.ple')
+          const src = circleDefault(options?.parentCircle) ?? circleDefault(options?.userCircle)
+          const template = options?.type
+            ? below(Path.join(RESOURCES_DIR, 'templates'), options.type.toLowerCase())
             : undefined
-          if (parentCircleDefault && fs.existsSync(parentCircleDefault)) {
-            src = parentCircleDefault
-          } else {
-            const userCircleDefault = options?.userCircle
-              ? Path.join(RESOURCES_DIR, 'circles', options?.userCircle, 'default.ple')
-              : undefined
-            src = userCircleDefault && fs.existsSync(userCircleDefault) ? userCircleDefault : undefined
+          if (template) {
+            await fs.promises.cp(template, dir, { recursive: true, force: true })
           }
-          await fs.promises.cp(Path.join(RESOURCES_DIR, 'templates', options?.type?.toLowerCase() as string), dir, {
-            recursive: true,
-            force: true,
-          })
-          if (src && options?.type === 'EXERCISE') {
+          if (template && src && options?.type === 'EXERCISE') {
             await fs.promises.cp(src, Path.join(dir, EXERCISE_MAIN_FILE), { force: true })
           }
         }
