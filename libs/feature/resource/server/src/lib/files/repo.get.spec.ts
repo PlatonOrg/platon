@@ -12,6 +12,7 @@ describe('Repo.get default files', () => {
   const initialDir = process.cwd()
   let sandbox: string
   let Repo: typeof RepoClass
+  let circles: string
   let count = 0
 
   const write = (path: string, content: string) => {
@@ -33,11 +34,13 @@ describe('Repo.get default files', () => {
   beforeAll(async () => {
     sandbox = fs.realpathSync(fs.mkdtempSync(Path.join(os.tmpdir(), 'repo-get-')))
     process.chdir(sandbox)
-    ;({ Repo } = await import('./repo'))
+    const module = await import('./repo')
+    Repo = module.Repo
+    circles = module.RESOURCE_DIRS.CIRCLE
 
     write('templates/exercise/main.ple', 'template')
-    write('circles/parent/default.ple', 'parent default')
-    write('circles/personal/default.ple', 'personal default')
+    write(`${circles}/parent/default.ple`, 'parent default')
+    write(`${circles}/personal/default.ple`, 'personal default')
     // Reached from the circles and templates folders by `..`
     write('outside/default.ple', 'outside default')
   })
