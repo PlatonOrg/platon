@@ -6,6 +6,7 @@ import { join, resolve, sep } from 'path'
 import { createReadStream } from 'fs'
 import { PassThrough, Readable } from 'stream'
 import * as tar from 'tar-stream'
+import { UPLOADS_DIR } from '@platon/feature/resource/server'
 import { StudentSubmissionEntity } from './submission.entity'
 
 @Injectable()
@@ -14,7 +15,7 @@ export class SubmissionStorageService {
   private readonly submissionsDir: string
 
   constructor(private configService: ConfigService) {
-    const baseDir = this.configService.get<string>('SUBMISSIONS_DIR') || './resources/uploads/submissions'
+    const baseDir = this.configService.get<string>('SUBMISSIONS_DIR') || join(UPLOADS_DIR, 'submissions')
     this.submissionsDir = resolve(baseDir)
     this.initializeDirectories()
   }

@@ -35,7 +35,7 @@ import {
 } from './file.event'
 import { JoinPathPipe } from './path.pipe'
 import { ResourceFileService } from './file.service'
-import { RESOURCES_DIR } from './repo'
+import { BUNDLES_DIR, UPLOADS_DIR } from './repo'
 import { ResourceDependencyService } from '../dependency'
 
 const CACHEABLE_EXTENSIONS = [
@@ -296,7 +296,7 @@ export class ResourceFileController {
   @Put('/:resourceId/{*path}')
   @UseInterceptors(
     FileInterceptor('bundle', {
-      dest: './resources/bundles',
+      dest: BUNDLES_DIR,
       preservePath: true,
     })
   )
@@ -318,7 +318,7 @@ export class ResourceFileController {
         await fs.promises.rename(bundle.path, bundle.path + '.git')
         await repo.mergeBundle(bundle.filename)
       } finally {
-        fs.promises.rm(join(RESOURCES_DIR, 'bundles', `${bundle.filename}.git`), { force: true }).catch(() => {
+        fs.promises.rm(join(BUNDLES_DIR, `${bundle.filename}.git`), { force: true }).catch(() => {
           this.logger.error(`Failed to remove temporary bundle: ${bundle.path}.git`)
         })
       }
@@ -347,7 +347,7 @@ export class ResourceFileController {
   @Post('/:resourceId/{*path}')
   @UseInterceptors(
     FileInterceptor('file', {
-      dest: './resources/uploads',
+      dest: UPLOADS_DIR,
       preservePath: true,
     })
   )
