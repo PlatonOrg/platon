@@ -12,9 +12,7 @@ services:
 
   postgres:
     restart: always
-    build:
-      context: .
-      dockerfile: .docker/db/Dockerfile
+    image: pgvector/pgvector:0.8.6-pg18-trixie
     container_name: platon_postgres
     ports:
       - '${DB_PORT}:5432'
