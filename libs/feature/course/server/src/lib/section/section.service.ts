@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { NotFoundResponse, User, UserRoles } from '@platon/core/common'
+import { NotFoundResponse, User } from '@platon/core/common'
+import { UpdateCourseSection } from '@platon/feature/course/common'
 import { DataSource, Repository, MoreThanOrEqual, And, MoreThan, LessThanOrEqual, LessThan, Not } from 'typeorm'
 import { Optional } from 'typescript-optional'
 import { CourseSectionEntity } from './section.entity'
@@ -71,11 +72,8 @@ export class CourseSectionService {
     })
   }
 
-  async update(
-    courseId: string,
-    sectionId: string,
-    changes: Partial<CourseSectionEntity>
-  ): Promise<CourseSectionEntity> {
+  /** Renames or moves a section of the course: its name and its order are all a client may change. */
+  async update(courseId: string, sectionId: string, changes: UpdateCourseSection): Promise<CourseSectionEntity> {
     return this.dataSource.transaction(async (manager) => {
       const section = await manager.findOne(CourseSectionEntity, {
         where: { courseId, id: sectionId },
@@ -106,8 +104,9 @@ export class CourseSectionService {
           await manager.save(down)
         }
       }
-      const { id: _id, courseId: _courseId, ...safeChanges } = changes // cannot change the id of the course or the section
-      Object.assign(section, safeChanges)
+
+      if (changes.name != null) section.name = changes.name
+      if (changes.order != null) section.order = changes.order
       return manager.save(section)
     })
   }

@@ -16,6 +16,7 @@ import {
   createMockActivityEntity,
   createMockAnswer,
 } from './factories/player.factory'
+import { withActivityPlayer } from '@platon/feature/player/common'
 
 jest.mock('@platon/feature/compiler', () => ({
   ...jest.requireActual('@platon/feature/compiler'),
@@ -84,6 +85,7 @@ describe('PlayerService', () => {
           useValue: {
             findById: jest.fn(),
             findUserActivity: jest.fn(),
+            consumeResumeGrant: jest.fn(),
             create: jest.fn(),
             update: jest.fn(),
             findAllWithParent: jest.fn(),
@@ -350,6 +352,58 @@ describe('PlayerService', () => {
 
       expect(activityService.updateActivitiesDates).toHaveBeenCalledWith([activity])
     })
+
+    describe('reprise accordée par un enseignant', () => {
+      const createReopenedSession = () =>
+        createMockActivitySession({
+          activity: createMockActivityEntity(),
+          resumeGranted: true,
+          variables: {
+            navigation: {
+              started: true,
+              terminated: false,
+              exercises: [],
+              nextExercisesHistory: [],
+              nextExercisesHistoryPosition: -1,
+            },
+            settings: {},
+            exerciseGroups: {},
+          },
+        })
+
+      it('consomme la reprise et la renvoie au premier chargement', async () => {
+        const session = createReopenedSession()
+        sessionService.findUserActivity.mockResolvedValue(session as any)
+        sessionService.consumeResumeGrant.mockResolvedValue(true)
+
+        await service.playActivity('activity-test-id', createUserEntity() as any)
+
+        expect(sessionService.consumeResumeGrant).toHaveBeenCalledWith('activity-session-id')
+        expect(withActivityPlayer).toHaveBeenLastCalledWith(session)
+        expect(session.resumeGranted).toBe(true)
+      })
+
+      it('ne renvoie pas la reprise quand un autre chargement l’a déjà consommée', async () => {
+        const session = createReopenedSession()
+        sessionService.findUserActivity.mockResolvedValue(session as any)
+        sessionService.consumeResumeGrant.mockResolvedValue(false)
+
+        await service.playActivity('activity-test-id', createUserEntity() as any)
+
+        expect(withActivityPlayer).toHaveBeenLastCalledWith(session)
+        expect(session.resumeGranted).toBe(false)
+      })
+
+      it('ne touche pas à la base quand aucune reprise n’est accordée', async () => {
+        sessionService.findUserActivity.mockResolvedValue(
+          createMockActivitySession({ activity: createMockActivityEntity() }) as any
+        )
+
+        await service.playActivity('activity-test-id', createUserEntity() as any)
+
+        expect(sessionService.consumeResumeGrant).not.toHaveBeenCalled()
+      })
+    })
   })
 
   // ─── playExercises ────────────────────────────────────────────────────────
@@ -416,6 +470,50 @@ describe('PlayerService', () => {
 
       const user = createUserEntity()
       await expect(service.playNext('missing-id', user as any)).rejects.toBeInstanceOf(NotFoundResponse)
+    })
+
+    it('should throw ForbiddenResponse when the caller does not own the activity session', async () => {
+      const activitySession = createMockActivitySession({ userId: 'other-user-id' })
+      sessionService.findById.mockResolvedValue(activitySession as any)
+
+      const user = createUserEntity()
+      await expect(service.playNext('activity-session-id', user as any)).rejects.toBeInstanceOf(ForbiddenResponse)
+      expect(sandboxService.buildNext).not.toHaveBeenCalled()
+    })
+
+    it('should allow anonymous callers on preview sessions without owner', async () => {
+      const activitySession = createMockActivitySession({
+        userId: null,
+        activity: null,
+        variables: {
+          navigation: {
+            started: true,
+            terminated: false,
+            exercises: [],
+            nextExercisesHistory: [],
+            nextExercisesHistoryPosition: -1,
+          },
+          settings: {},
+          exerciseGroups: {},
+          seed: 42,
+        },
+      })
+      sessionService.findById.mockResolvedValue(activitySession as any)
+      sessionService.findAllWithParent.mockResolvedValue([])
+      sandboxService.buildNext.mockResolvedValue({
+        envid: 'env-id',
+        variables: {
+          nextExerciseId: 'next-exercise-id',
+          navigation: { exercises: [], nextExercisesHistory: [], nextExercisesHistoryPosition: -1 },
+          generatedExercises: {},
+          exerciseGroups: {},
+        },
+      } as any)
+      sessionService.update.mockResolvedValue(undefined)
+
+      const result = await service.playNext('activity-session-id')
+
+      expect(result.nextExerciseId).toBe('next-exercise-id')
     })
 
     it('should throw ForbiddenResponse when activity is not yet opened', async () => {

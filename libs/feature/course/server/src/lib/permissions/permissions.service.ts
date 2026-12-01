@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common'
-import { ForbiddenResponse, NotFoundResponse, User } from '@platon/core/common'
+import { ForbiddenResponse, NotFoundResponse } from '@platon/core/common'
 import { IRequest } from '@platon/core/server'
 import { ActivityMemberService } from '../activity-member/activity-member.service'
 import { ActivityEntity } from '../activity/activity.entity'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityGroupService } from '../activity-group/activity-group.service'
 import { ActivityService } from '../activity/activity.service'
+import { CourseGroupEntity } from '../course-group/course-group.entity'
+import { CourseGroupService } from '../course-group/course-group.service'
 import { ActivityDatesService } from '../activity/activity-dates.service'
 
 @Injectable()
@@ -15,8 +17,11 @@ export class CoursePermissionsService {
     private readonly activityMemberService: ActivityMemberService,
     private readonly activityGroupService: ActivityGroupService,
     private readonly activityService: ActivityService,
+    private readonly courseGroupService: CourseGroupService,
     private readonly activityDatesService: ActivityDatesService
+
   ) {}
+
 
   /** return the edition right on the course
    *
@@ -45,6 +50,18 @@ export class CoursePermissionsService {
     if (!(await this.hasCourseWritePermission(courseId, req))) {
       throw new ForbiddenResponse('You cannot modify this course')
     }
+  }
+
+  /** A group of the course, read by its members; a group of another course is not found. */
+  async ensureGroupReadPermission(courseId: string, groupId: string, req: IRequest): Promise<CourseGroupEntity> {
+    await this.ensureCourseReadPermission(courseId, req)
+    return this.groupOf(courseId, groupId)
+  }
+
+  /** A group of the course, written by who may change the course; a group of another course is not found. */
+  async ensureGroupWritePermission(courseId: string, groupId: string, req: IRequest): Promise<CourseGroupEntity> {
+    await this.ensureCourseWritePermission(courseId, req)
+    return this.groupOf(courseId, groupId)
   }
 
   async ensureActivityReadPermission(activity: string | ActivityEntity, req: IRequest): Promise<void> {
@@ -98,5 +115,13 @@ export class CoursePermissionsService {
         : activity
     if (req.user && activityEntity.creatorId === req.user.id) return
     await this.ensureCourseWritePermission(activityEntity.courseId, req)
+  }
+
+  private async groupOf(courseId: string, groupId: string): Promise<CourseGroupEntity> {
+    const group = await this.courseGroupService.findInCourse(courseId, groupId)
+    if (!group) {
+      throw new NotFoundResponse(`Group not found in this course: ${groupId}`)
+    }
+    return group
   }
 }

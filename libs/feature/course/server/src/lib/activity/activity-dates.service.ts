@@ -1,9 +1,7 @@
-import { Injectable, Logger, Inject } from '@nestjs/common'
-import { User } from '@platon/core/common'
-import { Activity, Restriction, RestrictionConfig } from '@platon/feature/course/common'
+import { Injectable, Inject } from '@nestjs/common'
+import { Activity, activityDatesFor, RestrictionConfig, RestrictionSubject } from '@platon/feature/course/common'
 import { ActivityEntity } from './activity.entity'
 import { CourseMemberService } from '../course-member/course-member.service'
-import { CourseGroupService } from '../course-group/course-group.service'
 import { IRequest } from '@platon/core/server'
 import { CLS_REQ } from 'nestjs-cls'
 
@@ -15,8 +13,6 @@ type ActivityDateRange = {
 
 @Injectable()
 export class ActivityDatesService {
-  private readonly logger = new Logger(ActivityDatesService.name)
-
   constructor(
     @Inject(CLS_REQ)
     private readonly request: IRequest,

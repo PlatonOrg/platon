@@ -27,6 +27,10 @@ import {
   CourseMemberRoles,
   RestrictionList,
   CreateTestMember,
+  ActivityReloadPreview,
+  ReloadActivity,
+  PlayableActivity,
+  TaughtActivity,
   ActivityMemberView,
 } from '@platon/feature/course/common'
 import { Observable, Subject, tap } from 'rxjs'
@@ -171,6 +175,19 @@ export class CourseService {
     return this.activityProvider.search(course, filters)
   }
 
+  /** The activities the user plays, in every course they study or in the one given, with their own dates and progress. */
+  playableActivities(courseId?: string): Observable<PlayableActivity[]> {
+    return this.activityProvider.playable(courseId)
+  }
+
+  /**
+   * The activities of every course the user teaches, or of the one given, with the participation of
+   * their students.
+   */
+  taughtActivities(courseId?: string): Observable<TaughtActivity[]> {
+    return this.activityProvider.taught(courseId)
+  }
+
   createActivity(course: Course, input: CreateActivity): Observable<Activity> {
     return this.activityProvider.create(course, input)
   }
@@ -187,8 +204,12 @@ export class CourseService {
     return this.activityProvider.updateOrder(course, sortedActivityIds)
   }
 
-  reloadActivity(activity: Activity, version?: string): Observable<Activity> {
-    return this.activityProvider.reload(activity, version)
+  reloadActivityPreview(activity: Activity): Observable<ActivityReloadPreview> {
+    return this.activityProvider.reloadPreview(activity)
+  }
+
+  reloadActivity(activity: Activity, input?: ReloadActivity): Observable<Activity> {
+    return this.activityProvider.reload(activity, input)
   }
 
   deleteActivity(activity: Activity): Observable<void> {
