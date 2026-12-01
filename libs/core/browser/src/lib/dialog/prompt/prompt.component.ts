@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
 import { FormsModule } from '@angular/forms'
+import { NzButtonModule } from 'ng-zorro-antd/button'
 
 @Component({
   selector: 'core-dialog-prompt',
   templateUrl: './prompt.component.html',
   styleUrls: ['./prompt.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, NzButtonModule],
 })
 export class PromptDialogComponent {
   @Input() value? = ''
