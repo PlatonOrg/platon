@@ -12,8 +12,7 @@ import { ActivityDatesService } from '../activity/activity-dates.service'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { CourseGroupService } from '../course-group/course-group.service'
 import { CoursePermissionsService } from './permissions.service'
-
-import { RestrictionList } from '@platon/feature/course/common'
+import { RestrictionList, RestrictionSubject } from '@platon/feature/course/common'
 
 const NOW = new Date('2026-02-15T12:00:00.000Z')
 const START = new Date('2026-01-23T08:00:00.000Z')
@@ -44,8 +43,16 @@ describe('Activity permissions integration', () => {
   let moduleRef: TestingModule
 
   let courseMemberService: jest.Mocked<
-    Pick<CourseMemberService, 'getByUserIdAndCourseId' | 'hasWritePermission' | 'isMember'>
+    Pick<CourseMemberService, 'getByUserIdAndCourseId' | 'hasWritePermission' | 'isMember' | 'restrictionSubject'>
   >
+  const mockRestrictionSubject = (memberIds: string[] = [], groupIds: string[] = []): void => {
+    courseMemberService.restrictionSubject.mockResolvedValue({
+      userId: req.user.id,
+      memberIds: new Set(memberIds),
+      groupIds: new Set(groupIds),
+    } as RestrictionSubject)
+  }
+
   let courseGroupService: jest.Mocked<Pick<CourseGroupService, 'isMember'>>
   let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let activityGroupService: jest.Mocked<Pick<ActivityGroupService, 'isUserInActivityGroup' | 'numberOfGroups'>>
@@ -59,16 +66,30 @@ describe('Activity permissions integration', () => {
       getByUserIdAndCourseId: jest.fn().mockResolvedValue(Optional.empty()),
       hasWritePermission: jest.fn().mockResolvedValue(false),
       isMember: jest.fn().mockResolvedValue(false),
+      restrictionSubject: jest.fn().mockResolvedValue({
+        userId: req.user.id,
+        memberIds: new Set(),
+        groupIds: new Set(),
+      }),
     }
-    courseGroupService = { isMember: jest.fn().mockResolvedValue(false) }
 
-    activityMemberService = { isMember: jest.fn().mockResolvedValue(true) }
+    courseGroupService = {
+      isMember: jest.fn().mockResolvedValue(false),
+    }
+
+    activityMemberService = {
+      isMember: jest.fn().mockResolvedValue(true),
+    }
 
     activityGroupService = {
       isUserInActivityGroup: jest.fn().mockResolvedValue(false),
       numberOfGroups: jest.fn().mockResolvedValue(0),
     }
-    activityService = { findByActivityId: jest.fn(), isHidden: jest.fn().mockResolvedValue(false) }
+
+    activityService = {
+      findByActivityId: jest.fn(),
+      isHidden: jest.fn().mockResolvedValue(false),
+    }
 
     moduleRef = await Test.createTestingModule({
       providers: [
@@ -99,6 +120,7 @@ describe('Activity permissions integration', () => {
   describe('Restrictions Members + DateRange', () => {
     it('autorise un membre dont la période est ouverte', async () => {
       courseMemberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMember('member-1') as any))
+      mockRestrictionSubject(['member-1'])
 
       const activity = makeActivity([
         period(
@@ -109,11 +131,12 @@ describe('Activity permissions integration', () => {
 
       await expect(permissionsService.ensureActivityReadPermission(activity, req)).resolves.toBeUndefined()
 
-      expect(courseMemberService.getByUserIdAndCourseId).toHaveBeenCalledWith(req.user.id, activity.courseId)
+      expect(courseMemberService.restrictionSubject).toHaveBeenCalledWith(activity.courseId, req.user.id)
     })
 
     it('refuse un membre dont la période est fermée', async () => {
       courseMemberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMember('member-1') as any))
+      mockRestrictionSubject(['member-1'])
 
       const activity = makeActivity([
         period(
@@ -135,6 +158,7 @@ describe('Activity permissions integration', () => {
 
     it('refuse un utilisateur qui ne figure pas dans la liste des membres autorisés', async () => {
       courseMemberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMember('member-99') as any))
+      mockRestrictionSubject(['member-99'])
 
       const activity = makeActivity([
         period(
@@ -152,6 +176,7 @@ describe('Activity permissions integration', () => {
   describe('Fallback Others', () => {
     it('autorise un utilisateur qui ne correspond à aucune période spécifique', async () => {
       courseMemberService.getByUserIdAndCourseId.mockResolvedValue(Optional.empty())
+      mockRestrictionSubject()
 
       const activity = makeActivity([
         period(
@@ -169,6 +194,7 @@ describe('Activity permissions integration', () => {
 
     it('ne permet pas de contourner une période spécifique avec Others', async () => {
       courseMemberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMember('member-1') as any))
+      mockRestrictionSubject(['member-1'])
 
       const activity = makeActivity([
         period(
@@ -198,6 +224,7 @@ describe('Activity permissions integration', () => {
       activityGroupService.isUserInActivityGroup.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(1)
       courseGroupService.isMember.mockResolvedValue(true)
+      mockRestrictionSubject([], ['group-1'])
 
       const activity = makeActivity([
         period(
@@ -208,12 +235,14 @@ describe('Activity permissions integration', () => {
 
       await expect(permissionsService.ensureActivityReadPermission(activity, req)).resolves.toBeUndefined()
 
-      expect(courseGroupService.isMember).toHaveBeenCalledWith('group-1', req.user.id)
+      expect(courseMemberService.restrictionSubject).toHaveBeenCalledWith(activity.courseId, req.user.id)
     })
   })
 
   describe('DateRange seule', () => {
     it('ne donne pas accès sans critère Members, Groups ou Correctors', async () => {
+      mockRestrictionSubject()
+
       const activity = makeActivity([
         period({
           type: 'DateRange',

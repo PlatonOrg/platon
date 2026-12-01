@@ -19,9 +19,7 @@ export class CoursePermissionsService {
     private readonly activityService: ActivityService,
     private readonly courseGroupService: CourseGroupService,
     private readonly activityDatesService: ActivityDatesService
-
   ) {}
-
 
   /** return the edition right on the course
    *
@@ -96,7 +94,7 @@ export class CoursePermissionsService {
       throw new ForbiddenResponse('You are not a member of this activity')
     }
 
-    const isOpenForUser = await this.activityDatesService.isActivityOpenForUser(activityEntity, req.user)
+    const isOpenForUser = await this.activityDatesService.isActivityOpenForUser(activityEntity)
     if (!isOpenForUser) {
       throw new ForbiddenResponse('This activity is not currently accessible')
     }

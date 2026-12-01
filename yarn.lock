@@ -4359,9 +4359,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@discordjs/builders@file:../@discordjs/builders::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A.":
+"@discordjs/builders@file:../@discordjs/builders::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A.":
   version: 1.7.0
-  resolution: "@discordjs/builders@file:../@discordjs/builders#../@discordjs/builders::hash=dec0b9&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A."
+  resolution: "@discordjs/builders@file:../@discordjs/builders#../@discordjs/builders::hash=dec0b9&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A."
   dependencies:
     "@discordjs/formatters": "npm:^0.3.3"
     "@discordjs/util": "npm:^1.0.2"
@@ -4374,9 +4374,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@discordjs/collection@file:../@discordjs/collection::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A.":
+"@discordjs/collection@file:../@discordjs/collection::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A.":
   version: 2.0.0
-  resolution: "@discordjs/collection@file:../@discordjs/collection#../@discordjs/collection::hash=966a39&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A."
+  resolution: "@discordjs/collection@file:../@discordjs/collection#../@discordjs/collection::hash=966a39&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A."
   checksum: 10c0/fea8a95a16669ea5ca7474d99eb7d786dd38c2af29faa752860dd3cb68a1b3c24d59b48fcd6bcd4dd3cd34dc823a7a9a205e3e400b0e58fb042f401196c7c277
   languageName: node
   linkType: hard
@@ -4388,9 +4388,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@discordjs/formatters@file:../@discordjs/formatters::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A.":
+"@discordjs/formatters@file:../@discordjs/formatters::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A.":
   version: 0.3.3
-  resolution: "@discordjs/formatters@file:../@discordjs/formatters#../@discordjs/formatters::hash=cb5c25&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A."
+  resolution: "@discordjs/formatters@file:../@discordjs/formatters#../@discordjs/formatters::hash=cb5c25&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A."
   dependencies:
     discord-api-types: "npm:0.37.61"
   checksum: 10c0/890e5fbc34b5dae3a288cf64148761a3c47634a950cdc5ddcbde0bd4d41d612985de837b0e91ea86844ff75e5d8c7d096f7086bce4330e611b1a950498e76944
@@ -4406,9 +4406,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@discordjs/rest@file:../@discordjs/rest::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A.":
+"@discordjs/rest@file:../@discordjs/rest::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A.":
   version: 2.2.0
-  resolution: "@discordjs/rest@file:../@discordjs/rest#../@discordjs/rest::hash=c14c1b&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A."
+  resolution: "@discordjs/rest@file:../@discordjs/rest#../@discordjs/rest::hash=c14c1b&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A."
   dependencies:
     "@discordjs/collection": "npm:^2.0.0"
     "@discordjs/util": "npm:^1.0.2"
@@ -4440,9 +4440,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@discordjs/util@file:../@discordjs/util::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A.":
+"@discordjs/util@file:../@discordjs/util::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A.":
   version: 1.0.2
-  resolution: "@discordjs/util@file:../@discordjs/util#../@discordjs/util::hash=480d63&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A."
+  resolution: "@discordjs/util@file:../@discordjs/util#../@discordjs/util::hash=480d63&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A."
   checksum: 10c0/3a8001758be69e9d1e4f7143241f0c759e2b82f367170ef106f32299435ebd88fdb8b5e102ffd2debcfc50bbb9a5f8681cb90689841f9930ff6806e51d62aee8
   languageName: node
   linkType: hard
@@ -4456,9 +4456,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@discordjs/ws@file:../@discordjs/ws::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A.":
+"@discordjs/ws@file:../@discordjs/ws::locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A.":
   version: 1.0.2
-  resolution: "@discordjs/ws@file:../@discordjs/ws#../@discordjs/ws::hash=2a1540&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3D706043%26locator%3Dplaton%2540workspace%253A."
+  resolution: "@discordjs/ws@file:../@discordjs/ws#../@discordjs/ws::hash=2a1540&locator=discord.js%40file%3A.%2Fshared%2Fexternal_libs%2Fdiscord.js%23.%2Fshared%2Fexternal_libs%2Fdiscord.js%3A%3Ahash%3Dddf360%26locator%3Dplaton%2540workspace%253A."
   dependencies:
     "@discordjs/collection": "npm:^2.0.0"
     "@discordjs/rest": "npm:^2.1.0"
@@ -19222,7 +19222,7 @@ __metadata:
 
 "discord.js@file:./shared/external_libs/discord.js::locator=platon%40workspace%3A.":
   version: 14.14.1
-  resolution: "discord.js@file:./shared/external_libs/discord.js#./shared/external_libs/discord.js::hash=706043&locator=platon%40workspace%3A."
+  resolution: "discord.js@file:./shared/external_libs/discord.js#./shared/external_libs/discord.js::hash=ddf360&locator=platon%40workspace%3A."
   dependencies:
     "@discordjs/builders": "file:../@discordjs/builders"
     "@discordjs/collection": "file:../@discordjs/collection"
@@ -19238,7 +19238,7 @@ __metadata:
     tslib: "npm:2.6.2"
     undici: "npm:5.27.2"
     ws: "npm:8.14.2"
-  checksum: 10c0/158f0206e65c2e8d80efb3f1b15db060834398a30ef8db5f669fedf1955606e7341ad858a2aa86eeda0aa0b2021a710532ab9089ad49c92f26d31b30e77b9f79
+  checksum: 10c0/26444a5a08eaa96fa6e32b9ac2639efa94eecb89f5a13b9881f9337da9c467b9055500074fd9f59476009b082099592391141d6f844b3dd24dda08130f37f42d
   languageName: node
   linkType: hard
 

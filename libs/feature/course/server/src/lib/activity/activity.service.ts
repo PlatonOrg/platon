@@ -580,43 +580,43 @@ export class ActivityService {
         })
       : []
 
-    // check right for every activity one time
+    // Check write permission only once per course
     const user = this.request.user
     const courseIds = Array.from(new Set(activities.map((activity) => activity.courseId)))
+
     const writePermissionEntries = await Promise.all(
       courseIds.map(async (courseId) => {
         const canWrite = !!user && (await this.courseMemberService.hasWritePermission(courseId, user))
+
         return [courseId, canWrite] as const
       })
     )
+
     const writePermissionByCourse = new Map(writePermissionEntries)
 
-    await Promise.all(
-      activities.map(async (activity) => {
-        const title = activity.source.variables.title as string
-        const exerciseGroups = normalizeExerciseGroups(activity.source.variables.exerciseGroups)
-        const hasWritePermission = await this.courseMemberService.hasWritePermission(
-          activity.courseId,
-          this.request.user
-        )
-        Object.assign(activity, {
-          state: calculateActivityOpenState(activity),
-          title: title?.trim() || resources.find((r) => r.id === activity.source.resource)?.name,
-          resourceId: activity.source.resource,
-          exerciseCount: Object.keys(exerciseGroups).reduce(
-            (acc, group) => acc + exerciseGroups[group].exercises.length,
-            0
-          ),
-          permissions: {
-            answer: true,
-            update: hasWritePermission,
-            viewStats: hasWritePermission,
-            viewResource: hasWritePermission,
-          },
-          activitySettings: activity.source.variables.settings as ActivitySettings,
-        } as Partial<ActivityEntity>)
-      })
-    )
+    activities.forEach((activity) => {
+      const title = activity.source.variables.title as string
+      const exerciseGroups = normalizeExerciseGroups(activity.source.variables.exerciseGroups)
+
+      const hasWritePermission = writePermissionByCourse.get(activity.courseId) ?? false
+
+      Object.assign(activity, {
+        state: calculateActivityOpenState(activity),
+        title: title?.trim() || resources.find((resource) => resource.id === activity.source.resource)?.name,
+        resourceId: activity.source.resource,
+        exerciseCount: Object.keys(exerciseGroups).reduce(
+          (acc, group) => acc + exerciseGroups[group].exercises.length,
+          0
+        ),
+        permissions: {
+          answer: true,
+          update: hasWritePermission,
+          viewStats: hasWritePermission,
+          viewResource: hasWritePermission,
+        },
+        activitySettings: activity.source.variables.settings as ActivitySettings,
+      } as Partial<ActivityEntity>)
+    })
 
     await this.databaseService.resolveVirtualColumns(ActivityEntity, activities, this.request.user)
   }

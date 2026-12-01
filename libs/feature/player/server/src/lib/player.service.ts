@@ -2,7 +2,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { OnEvent } from '@nestjs/event-emitter'
 import { ForbiddenResponse, NotFoundResponse, User, deepCopy, isTeacherRole } from '@platon/core/common'
-import { EventService, UserEntity } from '@platon/core/server'
+import { EventService, IRequest, UserEntity } from '@platon/core/server'
 import {
   ACTIVITY_FILE_EXTENSION,
   ActivityExercise,

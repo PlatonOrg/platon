@@ -376,7 +376,9 @@ describe('PlayerService', () => {
         sessionService.findUserActivity.mockResolvedValue(session as any)
         sessionService.consumeResumeGrant.mockResolvedValue(true)
 
-        await service.playActivity('activity-test-id', createUserEntity() as any)
+        const user = createUserEntity()
+        const mockReq = { user: user } as unknown as IRequest
+        await service.playActivity('activity-test-id', mockReq)
 
         expect(sessionService.consumeResumeGrant).toHaveBeenCalledWith('activity-session-id')
         expect(withActivityPlayer).toHaveBeenLastCalledWith(session)
@@ -388,7 +390,9 @@ describe('PlayerService', () => {
         sessionService.findUserActivity.mockResolvedValue(session as any)
         sessionService.consumeResumeGrant.mockResolvedValue(false)
 
-        await service.playActivity('activity-test-id', createUserEntity() as any)
+        const user = createUserEntity()
+        const mockReq = { user: user } as unknown as IRequest
+        await service.playActivity('activity-test-id', mockReq)
 
         expect(withActivityPlayer).toHaveBeenLastCalledWith(session)
         expect(session.resumeGranted).toBe(false)
@@ -399,7 +403,9 @@ describe('PlayerService', () => {
           createMockActivitySession({ activity: createMockActivityEntity() }) as any
         )
 
-        await service.playActivity('activity-test-id', createUserEntity() as any)
+        const user = createUserEntity()
+        const mockReq = { user: user } as unknown as IRequest
+        await service.playActivity('activity-test-id', mockReq)
 
         expect(sessionService.consumeResumeGrant).not.toHaveBeenCalled()
       })

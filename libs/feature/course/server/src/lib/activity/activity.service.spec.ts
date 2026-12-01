@@ -334,26 +334,90 @@ describe('ActivityService', () => {
 
   describe('updateActivitesOrder', () => {
     it('devrait sauvegarder les ids avec leur index comme ordre', async () => {
-      repository.count.mockResolvedValue(3)
+      const ids = [
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+        '33333333-3333-4333-8333-333333333333',
+      ]
 
-      await service.updateActivitesOrder('course-1', ['a1', 'a2', 'a3'])
+      const manager = {
+        find: jest.fn().mockResolvedValue(ids.map((id) => ({ id }))),
+        update: jest.fn().mockResolvedValue(undefined),
+      }
 
-      expect(repository.count).toHaveBeenCalledWith({
-        where: { courseId: 'course-1', id: In(['a1', 'a2', 'a3']) },
+      Object.assign(repository, {
+        manager: {
+          transaction: jest
+            .fn()
+            .mockImplementation(async (callback: (m: typeof manager) => Promise<void>) => callback(manager)),
+        },
       })
 
-      expect(repository.save).toHaveBeenCalledWith([
-        { id: 'a1', order: 0 },
-        { id: 'a2', order: 1 },
-        { id: 'a3', order: 2 },
-      ])
+      await service.updateActivitesOrder('course-1', ids)
+
+      expect(manager.find).toHaveBeenCalledWith(
+        ActivityEntity,
+        expect.objectContaining({
+          where: {
+            courseId: 'course-1',
+            id: In(ids),
+          },
+        })
+      )
+
+      expect(manager.update).toHaveBeenCalledTimes(3)
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        1,
+        ActivityEntity,
+        { id: ids[0], courseId: 'course-1' },
+        { order: 0 }
+      )
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        2,
+        ActivityEntity,
+        { id: ids[1], courseId: 'course-1' },
+        { order: 1 }
+      )
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        3,
+        ActivityEntity,
+        { id: ids[2], courseId: 'course-1' },
+        { order: 2 }
+      )
     })
 
-    it("devrait rejeter si certaines activités n'appartiennent pas au cours", async () => {
-      repository.count.mockResolvedValue(2)
+    it("devrait ignorer les IDs invalides ou d'un autre cours et ne mettre à jour que ceux du cours", async () => {
+      const validOwnedId = '11111111-1111-4111-8111-111111111111'
+      const validOtherCourseId = '22222222-2222-4222-8222-222222222222'
+      const invalidId = 'not-a-uuid'
 
-      await expect(service.updateActivitesOrder('course-1', ['a1', 'a2', 'a3'])).rejects.toBeInstanceOf(
-        NotFoundResponse
+      const manager = {
+        find: jest.fn().mockResolvedValue([{ id: validOwnedId }]),
+        update: jest.fn().mockResolvedValue(undefined),
+      }
+      Object.assign(repository, {
+        manager: {
+          transaction: jest.fn().mockImplementation(async (cb) => cb(manager)),
+        },
+      })
+      await expect(
+        service.updateActivitesOrder('course-1', [validOwnedId, validOtherCourseId, invalidId])
+      ).resolves.toBeUndefined()
+
+      expect(manager.find).toHaveBeenCalledWith(
+        ActivityEntity,
+        expect.objectContaining({
+          where: { courseId: 'course-1', id: In([validOwnedId, validOtherCourseId]) },
+        })
+      )
+      expect(manager.update).toHaveBeenCalledTimes(1)
+      expect(manager.update).toHaveBeenCalledWith(
+        ActivityEntity,
+        { id: validOwnedId, courseId: 'course-1' },
+        { order: 0 }
       )
     })
   })
@@ -494,7 +558,19 @@ describe('ActivityService', () => {
     })
 
     beforeEach(() => {
-      Object.assign(repository, { manager: { query: jest.fn().mockResolvedValue([]) } })
+      const manager = {
+        find: jest.fn().mockResolvedValue([]),
+        update: jest.fn().mockResolvedValue(undefined),
+      }
+
+      Object.assign(repository, {
+        manager: {
+          transaction: jest
+            .fn()
+            .mockImplementation(async (callback: (m: typeof manager) => Promise<void>) => callback(manager)),
+          query: jest.fn().mockResolvedValue([]),
+        },
+      })
       repository.findOne.mockResolvedValue(
         buildActivity({ source: { resource: 'res-1', variables: variables('avant') } as never })
       )

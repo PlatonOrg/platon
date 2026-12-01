@@ -4,13 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { User, UserRoles } from '@platon/core/common'
 import { IRequest } from '@platon/core/server'
 import { CourseMemberRoles, CourseStatistic } from '@platon/feature/course/common'
-import {
-  ActivityEntity,
-  ActivityMemberView,
-  CourseDTO,
-  CourseMemberService,
-  membershipsOf,
-} from '@platon/feature/course/server'
+import { ActivityEntity, CourseDTO, CourseMemberService, membershipsOf } from '@platon/feature/course/server'
 import { PlayerActivityVariables } from '@platon/feature/player/common'
 import { AnswerStates, isExerciseDone } from '@platon/feature/result/common'
 import differenceInSeconds from 'date-fns/differenceInSeconds'
@@ -72,24 +66,93 @@ export class CourseExpander {
     }
   }
 
-  /** Who manages the course counts every activity of it; anyone else, those open to them. */
-  private activitiesOf(courseId: string, user: User): Promise<ActivityEntity[]> {
-    const query = this.activityRepository
+  /** Who manages the course counts every activity of it; anyone else, those open to them.
+   * The activity is open if the user is mentioned in the group restriction or there is another user restriction on the activity.
+   */
+  private async activitiesOf(courseId: string, user: User): Promise<ActivityEntity[]> {
+    const activities = await this.activityRepository
       .createQueryBuilder('activity')
-      .select(['activity.courseId', 'activity.isChallenge'])
+      .select([
+        'activity.id',
+        'activity.courseId',
+        'activity.creatorId',
+        'activity.isChallenge',
+        'activity.restrictions',
+      ])
       .where('activity.course_id = :courseId', { courseId })
-    if (user.role === UserRoles.admin) return query.getMany()
-    return query
-      .leftJoin(ActivityMemberView, 'member', 'member.activity_id = activity.id AND member.id = :userId', {
-        userId: user.id,
-      })
-      .andWhere(
-        `(activity.creator_id = :userId OR member.id IS NOT NULL OR EXISTS (
-          SELECT 1 FROM (${membershipsOf(':userId')}) memberships
-          WHERE memberships.course_id = activity.course_id AND memberships.role = :teacher
-        ))`,
-        { userId: user.id, teacher: CourseMemberRoles.teacher }
-      )
       .getMany()
+
+    if (user.role === UserRoles.admin) {
+      return activities
+    }
+
+    // Conserve le comportement historique : les enseignants du cours
+    // comptent toutes les activités.
+    const teacherCount = await this.activityRepository
+      .createQueryBuilder('activity')
+      .select('activity.id')
+      .where('activity.course_id = :courseId', { courseId })
+      .andWhere(
+        `EXISTS (
+          SELECT 1
+          FROM (${membershipsOf(':userId')}) memberships
+          WHERE memberships.course_id = activity.course_id
+            AND memberships.role = :teacher
+        )`,
+        {
+          userId: user.id,
+          teacher: CourseMemberRoles.teacher,
+        }
+      )
+      .getCount()
+
+    if (teacherCount > 0) {
+      return activities
+    }
+
+    const subject = await this.courseMemberService.restrictionSubject(courseId, user.id)
+
+    return activities.filter(
+      (activity) => activity.creatorId === user.id || this.isActivityAllowedByRestrictions(activity, subject)
+    )
+  }
+
+  private isActivityAllowedByRestrictions(
+    activity: ActivityEntity,
+    subject: Awaited<ReturnType<CourseMemberService['restrictionSubject']>>
+  ): boolean {
+    const periods = Array.isArray(activity.restrictions) ? activity.restrictions : []
+    // no group or user restriction
+    if (periods.length === 0) {
+      return true
+    }
+
+    const isOthersPeriod = (period: (typeof periods)[number]) =>
+      period.restriction.some((restriction) => restriction.type === 'Others')
+
+    const matchesRestriction = (restriction: (typeof periods)[number]['restriction'][number]): boolean => {
+      switch (restriction.type) {
+        case 'Members': {
+          const config = restriction.config as {
+            members?: string[]
+          }
+          return !!config.members?.some((id) => subject.memberIds.has(id) || id.endsWith(`:${subject.userId}`))
+        }
+        case 'Groups': {
+          const config = restriction.config as { groups?: string[] }
+          return !!config.groups?.some((id) => subject.groupIds.has(id))
+        }
+        default:
+          return false
+      }
+    }
+    // period that are a specific group and not other user
+    const specificPeriods = periods.filter((period) => !isOthersPeriod(period))
+    const matchesSpecificPeriod = specificPeriods.some((period) => period.restriction.some(matchesRestriction))
+    if (matchesSpecificPeriod) {
+      return true
+    }
+    // there is an group for other user
+    return periods.some(isOthersPeriod)
   }
 }

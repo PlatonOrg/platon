@@ -5,7 +5,6 @@ import { RestrictionList, RestrictionSubject } from '@platon/feature/course/comm
 import { ActivityDatesService } from './activity-dates.service'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityEntity } from './activity.entity'
-import { CourseGroupService } from '../course-group/course-group.service'
 
 const makeActivity = (overrides: Partial<ActivityEntity> = {}): ActivityEntity =>
   ({
@@ -33,20 +32,19 @@ const END = new Date('2026-06-23T18:00:00.000Z')
 
 const NOW = new Date('2026-01-15T12:00:00.000Z')
 
-// --- Tests ---
-
 describe('ActivityDatesService', () => {
   let service: ActivityDatesService
   let memberService: jest.Mocked<Pick<CourseMemberService, 'restrictionSubject'>>
-  let groupService: jest.Mocked<Pick<CourseGroupService, 'isMember'>>
+
   const user = makeUser()
 
   beforeEach(async () => {
     jest.useFakeTimers()
     jest.setSystemTime(NOW)
 
-    groupService = { isMember: jest.fn() }
-    memberService = { restrictionSubject: jest.fn().mockResolvedValue(subject()) }
+    memberService = {
+      restrictionSubject: jest.fn().mockResolvedValue(subject()),
+    }
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -66,23 +64,32 @@ describe('ActivityDatesService', () => {
   describe('reopenOrCloseAllRestrictions()', () => {
     it('ne fait rien si restrictions est null', async () => {
       const activity = makeActivity({ restrictions: null })
+
       await service.reopenOrCloseAllRestrictions(activity, false)
+
       expect(activity.restrictions).toBeNull()
     })
 
     it('ne fait rien si restrictions est un tableau vide', async () => {
       const activity = makeActivity({ restrictions: [] })
+
       await service.reopenOrCloseAllRestrictions(activity, false)
+
       expect(activity.restrictions).toHaveLength(0)
     })
 
     describe('fermeture (isOpen=false)', () => {
       it('définit end à maintenant pour chaque DateRange', async () => {
         const before = new Date()
-        const config = {
+
+        const config: {
+          start: Date
+          end: Date | undefined
+        } = {
           start: new Date('2026-01-01T00:00:00.000Z'),
           end: undefined,
         }
+
         const activity = makeActivity({
           restrictions: [period({ type: 'DateRange', config })],
         })
@@ -90,12 +97,13 @@ describe('ActivityDatesService', () => {
         await service.reopenOrCloseAllRestrictions(activity, false)
 
         expect(config.end).toBeInstanceOf(Date)
-        expect((config.end as unknown as Date).getTime()).toBeGreaterThanOrEqual(before.getTime())
+        expect((config.end as Date).getTime()).toBeGreaterThanOrEqual(before.getTime())
       })
 
       it('conserve start si start est dans le passé', async () => {
         const pastStart = new Date('2025-01-01T00:00:00.000Z')
         const config = { start: pastStart, end: undefined }
+
         const activity = makeActivity({
           restrictions: [period({ type: 'DateRange', config })],
         })
@@ -108,6 +116,7 @@ describe('ActivityDatesService', () => {
       it('efface start si start est dans le futur', async () => {
         const futureStart = new Date('2099-01-01T00:00:00.000Z')
         const config = { start: futureStart, end: undefined }
+
         const activity = makeActivity({
           restrictions: [period({ type: 'DateRange', config })],
         })
@@ -119,6 +128,7 @@ describe('ActivityDatesService', () => {
 
       it('ne modifie pas les restrictions non-DateRange', async () => {
         const membersConfig = { members: ['m1'] }
+
         const activity = makeActivity({
           restrictions: [period({ type: 'Members', config: membersConfig })],
         })
@@ -132,6 +142,7 @@ describe('ActivityDatesService', () => {
     describe('ouverture (isOpen=true)', () => {
       it('efface end pour chaque DateRange', async () => {
         const config = { start: START, end: END }
+
         const activity = makeActivity({
           restrictions: [period({ type: 'DateRange', config }, { type: 'Others', config: { enabled: true } })],
         })
@@ -159,37 +170,46 @@ describe('ActivityDatesService', () => {
         await service.reopenOrCloseAllRestrictions(activity, true)
 
         expect(activity.restrictions).toHaveLength(2)
+
         const addedPeriod = activity.restrictions![1]
+
         expect(addedPeriod.restriction.some((r) => r.type === 'Others')).toBe(true)
         expect(addedPeriod.restriction.some((r) => r.type === 'DateRange')).toBe(true)
       })
     })
   })
 
-  // ===================================================================
   describe('updateActivitiesDates()', () => {
     it('ignore les restrictions avec ignoreRestrictions=true', async () => {
       const activity = makeActivity({ ignoreRestrictions: true })
+
       await service.updateActivitiesDates([activity])
+
       expect(memberService.restrictionSubject).not.toHaveBeenCalled()
     })
 
     it('retourne { start: undefined, end: undefined } si toutes les activités sont ignorées', async () => {
       const activity = makeActivity({ ignoreRestrictions: true })
+
       const result = await service.updateActivitiesDates([activity])
+
       expect(result).toEqual({ start: undefined, end: undefined })
     })
 
     it('retourne les dates de base si pas de restrictions', async () => {
       const activity = makeActivity({ restrictions: null })
+
       const result = await service.updateActivitiesDates([activity])
+
       expect(result.start).toEqual(activity.openAt)
       expect(result.end).toEqual(activity.closeAt)
     })
 
     it('retourne les dates de base si restrictions est un tableau vide', async () => {
       const activity = makeActivity({ restrictions: [] })
+
       const result = await service.updateActivitiesDates([activity])
+
       expect(result.start).toEqual(activity.openAt)
       expect(result.end).toEqual(activity.closeAt)
     })
@@ -313,7 +333,7 @@ describe('ActivityDatesService', () => {
       })
 
       it("autorise l'utilisateur s'il appartient à au moins un des groupes configurés", async () => {
-        groupService.isMember.mockImplementation(async (groupId) => groupId === 'group-2')
+        memberService.restrictionSubject.mockResolvedValue(subject([], ['group-2']))
 
         const activity = makeActivity({
           restrictions: [
@@ -349,7 +369,7 @@ describe('ActivityDatesService', () => {
         expect(result).toEqual({ start: START, end: END })
       })
 
-      it("ne donne pas accès via Others si l'utilisateur est déjà dans une période spécifique", async () => {
+      it('ne donne pas accès via Others si utilisateur déjà dans une période spécifique', async () => {
         memberService.restrictionSubject.mockResolvedValue(subject(['member-1']))
 
         const specificStart = new Date('2026-02-01T00:00:00.000Z')
@@ -375,7 +395,10 @@ describe('ActivityDatesService', () => {
 
       it('ouvre sans dates une période Others sans plage, même pour une requête sans utilisateur', async () => {
         const anonymous = new ActivityDatesService({} as never, memberService as never)
-        const activity = makeActivity({ restrictions: [period({ type: 'Others', config: { enabled: true } })] })
+
+        const activity = makeActivity({
+          restrictions: [period({ type: 'Others', config: { enabled: true } })],
+        })
 
         const result = await anonymous.updateActivitiesDates([activity])
 
@@ -385,9 +408,11 @@ describe('ActivityDatesService', () => {
     })
 
     describe('sélection de la période', () => {
-      it('sélectionne la prochaine période si la période spécifique est terminée', async () => {
-        memberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMemberEntity('member-1') as any))
+      beforeEach(() => {
+        memberService.restrictionSubject.mockResolvedValue(subject(['member-1']))
+      })
 
+      it('sélectionne la prochaine période si la période spécifique est terminée', async () => {
         const pastStart = new Date('2026-01-01T00:00:00.000Z')
         const pastEnd = new Date('2026-01-10T00:00:00.000Z')
         const nextStart = new Date('2026-02-01T00:00:00.000Z')
@@ -414,8 +439,6 @@ describe('ActivityDatesService', () => {
       })
 
       it('privilégie la période actuellement ouverte à une période future', async () => {
-        memberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMemberEntity('member-1') as any))
-
         const currentStart = new Date('2026-01-10T00:00:00.000Z')
         const currentEnd = new Date('2026-01-20T00:00:00.000Z')
         const futureStart = new Date('2026-02-01T00:00:00.000Z')
@@ -439,8 +462,6 @@ describe('ActivityDatesService', () => {
       })
 
       it('sélectionne la période future dont la date de début est la plus proche', async () => {
-        memberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMemberEntity('member-1') as any))
-
         const laterStart = new Date('2026-03-01T00:00:00.000Z')
         const laterEnd = new Date('2026-04-01T00:00:00.000Z')
         const soonerStart = new Date('2026-02-01T00:00:00.000Z')
@@ -465,8 +486,6 @@ describe('ActivityDatesService', () => {
       })
 
       it('retourne no-access si toutes les périodes spécifiques sont terminées', async () => {
-        memberService.getByUserIdAndCourseId.mockResolvedValue(Optional.of(makeMemberEntity('member-1') as any))
-
         const pastStart = new Date('2025-12-01T00:00:00.000Z')
         const pastEnd = new Date('2026-01-10T00:00:00.000Z')
 
@@ -489,7 +508,9 @@ describe('ActivityDatesService', () => {
     describe('plusieurs activités', () => {
       it('lit les appartenances une seule fois par cours, et pas pour une activité sans période', async () => {
         const restricted = () =>
-          makeActivity({ restrictions: [period({ type: 'Members', config: { members: ['member-1'] } })] })
+          makeActivity({
+            restrictions: [period({ type: 'Members', config: { members: ['member-1'] } })],
+          })
 
         await service.updateActivitiesDates([
           restricted(),
@@ -514,6 +535,7 @@ describe('ActivityDatesService', () => {
             ),
           ],
         })
+
         const a2 = makeActivity({
           restrictions: [
             period(
@@ -529,6 +551,88 @@ describe('ActivityDatesService', () => {
         expect(a2.closeAt).toEqual(end2)
         expect(result).toEqual({ start: START, end: end2 })
       })
+    })
+  })
+
+  describe('isActivityOpenForUser()', () => {
+    it('retourne true si les dates de base sont ouvertes et sans restriction', async () => {
+      const activity = makeActivity({ restrictions: null })
+
+      await expect(service.isActivityOpenForUser(activity)).resolves.toBe(true)
+    })
+
+    it('retourne true si une période accessible est actuellement ouverte', async () => {
+      memberService.restrictionSubject.mockResolvedValue(subject(['member-1']))
+
+      const currentStart = new Date('2026-01-10T00:00:00.000Z')
+      const currentEnd = new Date('2026-01-20T00:00:00.000Z')
+
+      const activity = makeActivity({
+        restrictions: [
+          period(
+            { type: 'Members', config: { members: ['member-1'] } },
+            { type: 'DateRange', config: { start: currentStart, end: currentEnd } }
+          ),
+        ],
+      })
+
+      await expect(service.isActivityOpenForUser(activity)).resolves.toBe(true)
+    })
+
+    it('retourne false si aucune période accessible n’est ouverte', async () => {
+      memberService.restrictionSubject.mockResolvedValue(subject(['member-1']))
+
+      const activity = makeActivity({
+        restrictions: [
+          period(
+            { type: 'Members', config: { members: ['member-1'] } },
+            {
+              type: 'DateRange',
+              config: {
+                start: new Date('2026-02-01T00:00:00.000Z'),
+                end: new Date('2026-03-01T00:00:00.000Z'),
+              },
+            }
+          ),
+        ],
+      })
+
+      await expect(service.isActivityOpenForUser(activity)).resolves.toBe(false)
+    })
+
+    it('retourne true si une des plusieurs périodes accessibles est ouverte', async () => {
+      memberService.restrictionSubject.mockResolvedValue(subject(['member-1']))
+
+      const currentStart = new Date('2026-01-10T00:00:00.000Z')
+      const currentEnd = new Date('2026-01-20T00:00:00.000Z')
+
+      const activity = makeActivity({
+        restrictions: [
+          period(
+            { type: 'Members', config: { members: ['member-1'] } },
+            {
+              type: 'DateRange',
+              config: {
+                start: new Date('2025-12-01T00:00:00.000Z'),
+                end: new Date('2025-12-31T00:00:00.000Z'),
+              },
+            }
+          ),
+          period(
+            { type: 'Members', config: { members: ['member-1'] } },
+            { type: 'DateRange', config: { start: currentStart, end: currentEnd } }
+          ),
+        ],
+      })
+
+      await expect(service.isActivityOpenForUser(activity)).resolves.toBe(true)
+    })
+
+    it('retourne true si ignoreRestrictions est activé', async () => {
+      const activity = makeActivity({ ignoreRestrictions: true })
+
+      await expect(service.isActivityOpenForUser(activity)).resolves.toBe(true)
+      expect(memberService.restrictionSubject).not.toHaveBeenCalled()
     })
   })
 })

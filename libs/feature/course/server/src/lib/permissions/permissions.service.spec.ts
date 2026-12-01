@@ -251,7 +251,7 @@ describe('CoursePermissionsService', () => {
       await expect(service.ensureActivityReadPermission(restrictedActivity, req)).rejects.toBeInstanceOf(
         ForbiddenResponse
       )
-      expect(activityDatesService.isActivityOpenForUser).toHaveBeenCalledWith(restrictedActivity, req.user)
+      expect(activityDatesService.isActivityOpenForUser).toHaveBeenCalledWith(restrictedActivity)
     })
 
     it("devrait rejeter si membre mais que l'activité a des groupes (accès restreint au groupe)", async () => {

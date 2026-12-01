@@ -1,14 +1,27 @@
 import { Injectable, Inject } from '@nestjs/common'
-import { Activity, activityDatesFor, RestrictionConfig, RestrictionSubject } from '@platon/feature/course/common'
+import { Activity, activityDateRangesFor, RestrictionConfig, RestrictionSubject } from '@platon/feature/course/common'
 import { ActivityEntity } from './activity.entity'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { IRequest } from '@platon/core/server'
 import { CLS_REQ } from 'nestjs-cls'
+import { User } from '@platon/core/common'
 
-/** Type pour la date d'ouverture et de fermeture d'une période d'accès */
-type ActivityDateRange = {
+interface ActivityDateRange {
   start: Date | undefined
   end: Date | undefined
+}
+
+/** Dates invalides : l'activité est considérée comme fermée. */
+const noAccess = (): ActivityDateRange => ({
+  start: new Date('Invalid Date'),
+  end: new Date('Invalid Date'),
+})
+
+/** Sujet vide pour une requête sans utilisateur. */
+const NO_SUBJECT: RestrictionSubject = {
+  userId: '',
+  memberIds: new Set(),
+  groupIds: new Set(),
 }
 
 @Injectable()
@@ -16,70 +29,136 @@ export class ActivityDatesService {
   constructor(
     @Inject(CLS_REQ)
     private readonly request: IRequest,
-    private readonly courseMemberService: CourseMemberService,
-    private readonly courseGroupService: CourseGroupService
+    private readonly courseMemberService: CourseMemberService
   ) {}
 
-  /** Donne la  plage d'ouverture de base de l'activité.*/
-  private getBaseDateRange(activity: ActivityEntity): ActivityDateRange {
-    return {
-      start: activity.openAt ?? undefined,
-      end: activity.closeAt ?? undefined,
-    }
-  }
-
-  /** Donne la liste de toutes les périodes d'accès pour un utilisateur sur une activité
-   * cas où il appartient à deux groupes avec deux périodes différentes
+  /**
+   * Récupère le sujet des restrictions pour l'utilisateur courant.
    */
-  private async getActivityDateRangesForUser(activity: ActivityEntity, user: User): Promise<ActivityDateRange[]> {
-    if (activity.ignoreRestrictions) {
-      return [this.getBaseDateRange(activity)]
+  private async getRestrictionSubject(activity: ActivityEntity): Promise<RestrictionSubject> {
+    const userId = this.request?.user?.id
+
+    if (!userId || !Array.isArray(activity.restrictions) || !activity.restrictions.length) {
+      return NO_SUBJECT
     }
 
-    const restrictionLists = activity.restrictions ?? []
-
-    if (restrictionLists.length === 0) {
-      return [this.getBaseDateRange(activity)]
-    }
-
-    const eligibleRanges: ActivityDateRange[] = []
-
-    for (const restrictionList of restrictionLists) {
-      const restrictions = restrictionList.restriction ?? []
-
-      // Others est traité séparément comme période de repli.
-      if (restrictions.some((r) => r.type === 'Others')) {
-        continue
-      }
-
-      const resultAccess = await this.checkUserAccessInPeriod(activity, restrictions, user)
-
-      if (resultAccess.hasAccess && resultAccess.dateRange) {
-        eligibleRanges.push(resultAccess.dateRange)
-      }
-    }
-
-    // Une période Others s'applique uniquement si aucune période
-    // spécifique ou universelle n'a été trouvée.
-    if (eligibleRanges.length === 0) {
-      const othersRange = await this.checkOthersAccess(activity, user)
-
-      if (othersRange) {
-        eligibleRanges.push(othersRange)
-      }
-    }
-
-    return eligibleRanges
+    return this.courseMemberService.restrictionSubject(activity.courseId, userId)
   }
 
   /**
-   * Met à jour les dates d'ouverture et de fermeture des activités en fonction des restrictions
-   * Renvoie la date d'ouverture la plus proche. Si on a plusieurs dates
-   * */
+   * Convertit une date en Date valide.
+   * Retourne undefined si la valeur est absente ou invalide.
+   */
+  private toDate(value: Date | string | null | undefined): Date | undefined {
+    if (value === undefined || value === null) {
+      return undefined
+    }
+
+    const date = value instanceof Date ? new Date(value) : new Date(value)
+
+    return Number.isNaN(date.getTime()) ? undefined : date
+  }
+
+  /**
+   * Récupère les dates de base de l'activité, sans restriction.
+   */
+  private getBaseDateRange(activity: Activity): ActivityDateRange {
+    return {
+      start: this.toDate(activity.openAt),
+      end: this.toDate(activity.closeAt),
+    }
+  }
+
+  /**
+   * Récupère toutes les plages de dates accessibles à l'utilisateur.
+   *
+   * La logique de correspondance des restrictions et de sélection
+   * des périodes est centralisée dans activityDateRangesFor.
+   */
+  async getActivityDateRangesForUser(
+    activity: ActivityEntity,
+    subject?: RestrictionSubject
+  ): Promise<ActivityDateRange[]> {
+    const restrictionSubject = subject ?? (await this.getRestrictionSubject(activity))
+
+    const ranges = activityDateRangesFor(activity, restrictionSubject)
+
+    return ranges.map((range) => ({
+      start: this.toDate(range.openAt),
+      end: this.toDate(range.closeAt),
+    }))
+  }
+
+  /**
+   * Vérifie si une plage de dates est actuellement ouverte.
+   */
+  private isDateRangeOpen(dateRange: ActivityDateRange, now: number): boolean {
+    const start = dateRange.start?.getTime()
+    const end = dateRange.end?.getTime()
+
+    if (dateRange.start && !Number.isFinite(start)) {
+      return false
+    }
+
+    if (dateRange.end && !Number.isFinite(end)) {
+      return false
+    }
+
+    return (start === undefined || start <= now) && (end === undefined || end >= now)
+  }
+
+  /**
+   * Vérifie si l'activité est ouverte pour l'utilisateur courant.
+   *
+   * L'utilisateur peut avoir accès à plusieurs périodes, notamment
+   * lorsqu'il appartient à plusieurs groupes.
+   */
+  async isActivityOpenForUser(activity: ActivityEntity): Promise<boolean> {
+    if (activity.ignoreRestrictions) {
+      return true
+    }
+
+    const subject = await this.getRestrictionSubject(activity)
+    const ranges = await this.getActivityDateRangesForUser(activity, subject)
+    const now = Date.now()
+
+    return ranges.some((range) => this.isDateRangeOpen(range, now))
+  }
+
+  /**
+   * Met à jour les dates d'ouverture et de fermeture des activités
+   * en fonction des restrictions de l'utilisateur.
+   *
+   * Choix des dates :
+   * 1. Une plage actuellement ouverte.
+   * 2. Sinon, la prochaine plage valide.
+   * 3. Sinon, des dates invalides indiquant l'absence d'accès.
+   */
   async updateActivitiesDates(activities: ActivityEntity[]): Promise<ActivityDateRange> {
     const globalDateRange: ActivityDateRange = {
       start: undefined,
       end: undefined,
+    }
+
+    /*
+     * Cache des sujets par cours.
+     * La promesse est mise en cache pour éviter plusieurs requêtes
+     * simultanées pour le même cours.
+     */
+    const subjects = new Map<string, Promise<RestrictionSubject>>()
+
+    const subjectOf = (activity: ActivityEntity): Promise<RestrictionSubject> => {
+      const userId = this.request?.user?.id
+
+      if (!userId || !Array.isArray(activity.restrictions) || !activity.restrictions.length) {
+        return Promise.resolve(NO_SUBJECT)
+      }
+
+      if (!subjects.has(activity.courseId)) {
+        subjects.set(activity.courseId, this.courseMemberService.restrictionSubject(activity.courseId, userId))
+      }
+
+      return subjects.get(activity.courseId) as Promise<RestrictionSubject>
     }
 
     const now = Date.now()
@@ -89,257 +168,49 @@ export class ActivityDatesService {
         continue
       }
 
-      const ranges = await this.getActivityDateRangesForUser(activity, this.request.user)
+      const subject = await subjectOf(activity)
+      const ranges = await this.getActivityDateRangesForUser(activity, subject)
 
-      // Priorité à une période déjà ouverte.
+      /*
+       * Première priorité : une plage actuellement ouverte.
+       */
       const currentRange = ranges.find((range) => this.isDateRangeOpen(range, now))
 
-      // Sinon, rechercher la prochaine période à venir.
+      /*
+       * Deuxième priorité : la prochaine plage valide.
+       * On ignore les plages sans début, déjà commencées,
+       * ou dont la fin est antérieure au début.
+       */
       const nextRange = ranges
         .filter((range) => {
-          if (!range.start) {
-            return false
-          }
+          const start = range.start?.getTime()
+          const end = range.end?.getTime()
 
-          const start = new Date(range.start).getTime()
-          const end = range.end ? new Date(range.end).getTime() : undefined
-
-          return Number.isFinite(start) && start > now && (end === undefined || (Number.isFinite(end) && end >= start))
+          return (
+            start !== undefined &&
+            Number.isFinite(start) &&
+            start > now &&
+            (end === undefined || (Number.isFinite(end) && end >= start))
+          )
         })
-        .sort((a, b) => {
-          return new Date(a.start!).getTime() - new Date(b.start!).getTime()
-        })[0]
+        .sort((a, b) => (a.start?.getTime() ?? Infinity) - (b.start?.getTime() ?? Infinity))[0]
 
-      // Période actuelle, prochaine période, ou activité fermée.
-      const dateRange = currentRange ?? nextRange ?? this.getNoAccessDates(activity)
+      const selectedRange = currentRange ?? nextRange ?? noAccess()
 
-      activity.openAt = dateRange.start
-      activity.closeAt = dateRange.end
+      activity.openAt = selectedRange.start
+      activity.closeAt = selectedRange.end
 
-      globalDateRange.start = dateRange.start
-      globalDateRange.end = dateRange.end
+      // Comportement historique : la plage globale correspond
+      // à la dernière activité traitée.
+      globalDateRange.start = selectedRange.start
+      globalDateRange.end = selectedRange.end
     }
 
     return globalDateRange
   }
 
-  /**Indique si l'on est actuellement dans la fenêtre d'ouverture de l'activité */
-  private isDateRangeOpen(range: ActivityDateRange, now: number): boolean {
-    const start = range.start ? new Date(range.start).getTime() : undefined
-    const end = range.end ? new Date(range.end).getTime() : undefined
-
-    if (start !== undefined && !Number.isFinite(start)) {
-      return false
-    }
-
-    if (end !== undefined && !Number.isFinite(end)) {
-      return false
-    }
-
-    if (start !== undefined && now < start) {
-      return false
-    }
-
-    if (end !== undefined && now > end) {
-      return false
-    }
-
-    return true
-  }
-
   /**
-   * Vérifie si l'utilisateur a le droit d'accéder à l'activité à l'instant T
-   * selon ses dates d'ouverture/fermeture et ses restrictions.
-   */
-  async isActivityOpenForUser(activity: ActivityEntity, user: User): Promise<boolean> {
-    const ranges = await this.getActivityDateRangesForUser(activity, user)
-    const now = Date.now()
-
-    return ranges.some((range) => this.isDateRangeOpen(range, now))
-  }
-
-  /**
-   * Vérifie l'accès d'un utilisateur dans une période spécifique
-   */
-  private async checkUserAccessInPeriod(
-    activity: Activity,
-    restrictions: Restriction[],
-    user: User
-  ): Promise<{
-    hasAccess: boolean
-    dateRange: ActivityDateRange | null
-  }> {
-    // Si la période contient "Others", on ne la traite pas ici
-    if (restrictions.some((r) => r.type === 'Others')) {
-      return { hasAccess: false, dateRange: null }
-    }
-
-    let userHasAccess = false
-
-    for (const restriction of restrictions) {
-      switch (restriction.type) {
-        case 'Members':
-          userHasAccess = await this.checkMembersAccess(
-            activity,
-            restriction.config as RestrictionConfig['Members'],
-            user
-          )
-          break
-        case 'Groups':
-          userHasAccess = await this.checkGroupsAccess(
-            activity,
-            restriction.config as RestrictionConfig['Groups'],
-            user
-          )
-          break
-        case 'Correctors':
-          userHasAccess = await this.checkCorrectorsAccess(
-            activity,
-            restriction.config as RestrictionConfig['Correctors'],
-            user
-          )
-          break
-      }
-
-      if (userHasAccess) {
-        break
-      }
-    }
-
-    if (!userHasAccess) {
-      return { hasAccess: false, dateRange: null }
-    }
-
-    // Utilisateur a accès, récupérer les dates de cette période
-    const dateRange = this.extractDateRange(restrictions)
-    return { hasAccess: true, dateRange }
-  }
-
-  /**
-   * Vérifie l'accès "Others" pour un utilisateur
-   */
-  private async checkOthersAccess(activity: ActivityEntity, user: User): Promise<ActivityDateRange | null> {
-    if (!activity.restrictions) {
-      return null
-    }
-
-    // Trouver la période avec "Others"
-    for (const restrictionList of activity.restrictions) {
-      const hasOthers = restrictionList.restriction.some((r) => r.type === 'Others')
-
-      if (hasOthers) {
-        // Vérifier que l'utilisateur n'est dans aucune autre période spécifique
-        const isInSpecificPeriod = await this.isUserInAnySpecificPeriod(activity, user)
-
-        if (!isInSpecificPeriod) {
-          return this.extractDateRange(restrictionList.restriction)
-        }
-      }
-    }
-
-    return null
-  }
-
-  /**
-   * Vérifie si un utilisateur est dans une période spécifique (non-Others)
-   */
-  private async isUserInAnySpecificPeriod(activity: Activity, user: User): Promise<boolean> {
-    if (!activity.restrictions) {
-      return false
-    }
-
-    for (const restrictionList of activity.restrictions) {
-      if (restrictionList.restriction.some((r) => r.type === 'Others')) {
-        continue
-      }
-
-      const accessResult = await this.checkUserAccessInPeriod(activity, restrictionList.restriction, user)
-      if (accessResult.hasAccess) {
-        return true
-      }
-    }
-
-    return false
-  }
-
-  /**
-   * Extrait la date range d'une liste de restrictions
-   */
-  private extractDateRange(restrictions: Restriction[]): ActivityDateRange {
-    const dateRestriction = restrictions.find((r) => r.type === 'DateRange')
-
-    if (dateRestriction) {
-      return dateRestriction.config as RestrictionConfig['DateRange']
-    }
-
-    return { start: undefined, end: undefined }
-  }
-
-  /**
-   * Retourne les dates pour un utilisateur sans accès
-   */
-  private getNoAccessDates(_activity: ActivityEntity): ActivityDateRange {
-    const pastDate = new Date('Invalid Date')
-    return {
-      start: pastDate,
-      end: pastDate,
-    }
-  }
-
-  /**
-   * Vérifie l'accès d'un utilisateur dans la liste des membres
-   */
-  private async checkMembersAccess(
-    activity: Activity,
-    config: RestrictionConfig['Members'],
-    user: User
-  ): Promise<boolean> {
-    const member = await this.courseMemberService.getByUserIdAndCourseId(user.id, activity.courseId)
-
-    if (!member.isPresent()) {
-      return false
-    }
-
-    return config.members?.includes(member.get().id) ?? false
-  }
-
-  /**
-   * Vérifie l'accès d'un utilisateur dans la liste des correcteurs
-   */
-  private async checkCorrectorsAccess(
-    activity: Activity,
-    config: RestrictionConfig['Correctors'],
-    user: User
-  ): Promise<boolean> {
-    const member = await this.courseMemberService.getByUserIdAndCourseId(user.id, activity.courseId)
-
-    if (!member.isPresent()) {
-      return false
-    }
-
-    return config.correctors?.includes(member.get().id) ?? false
-  }
-
-  /**
-   * Vérifie l'accès d'un utilisateur dans les groupes autorisés
-   */
-  private async checkGroupsAccess(
-    activity: Activity,
-    config: RestrictionConfig['Groups'],
-    user: User
-  ): Promise<boolean> {
-    if (!config.groups?.length) {
-      return false
-    }
-    const memberships = await Promise.all(
-      config.groups.map((groupId) => this.courseGroupService.isMember(groupId, user.id))
-    )
-
-    return memberships.some(Boolean)
-  }
-
-  /**
-   * Rouvre ou ferme toutes les restrictions d'une activité
+   * Rouvre ou ferme toutes les restrictions d'une activité.
    */
   async reopenOrCloseAllRestrictions(activity: Activity, isOpen: boolean): Promise<void> {
     if (!activity.restrictions?.length) {
@@ -355,7 +226,8 @@ export class ActivityDatesService {
             config.end = undefined
           } else {
             config.end = new Date()
-            if (config.start && new Date(config.start).getTime() > new Date(config.end).getTime()) {
+
+            if (config.start && new Date(config.start).getTime() > config.end.getTime()) {
               config.start = undefined
             }
           }
@@ -363,10 +235,13 @@ export class ActivityDatesService {
       })
     })
 
-    // Si on rouvre et qu'il n'y a aucune période accessible, ajouter une période "Others"
+    /*
+     * Si on rouvre et qu'il n'y a aucune période Others,
+     * ajouter une période par défaut.
+     */
     if (isOpen) {
       const hasAccessiblePeriod = activity.restrictions.some((restrictionList) =>
-        restrictionList.restriction.some((r) => r.type === 'Others')
+        restrictionList.restriction.some((restriction) => restriction.type === 'Others')
       )
 
       if (!hasAccessiblePeriod) {
@@ -376,7 +251,7 @@ export class ActivityDatesService {
   }
 
   /**
-   * Ajoute une période "Others" par défaut pour donner accès à tous
+   * Ajoute une période Others par défaut pour donner accès à tous.
    */
   private addDefaultOthersPeriod(activity: Activity): void {
     if (activity?.restrictions) {
