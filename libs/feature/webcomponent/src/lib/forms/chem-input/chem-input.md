@@ -32,3 +32,8 @@ Les boutons d'aide insèrent la notation à la position du curseur. `helpers: fa
 ### Correction
 
 Le correcteur reçoit le texte saisi dans `value`, sans transformation. Pour comparer une formule, acceptez les écritures équivalentes d'une même charge (`SO4^2-`, `SO4^-2` et `SO4--`). Pour une équation, découpez chaque membre sur le `+` entouré d'espaces, puis comptez les atomes de chaque côté : l'exemple « Équilibrer une équation » en bas de page le fait en Python.
+
+### Personnalisation du style
+Deux propriétés permettent de personnaliser l'apparence du composant :
+- `css` : applique le style CSS à la zone de saisie du composant.
+- `previewCss` : applique des styles CSS à la zone d'aperçu de la formule ou de l'équation.

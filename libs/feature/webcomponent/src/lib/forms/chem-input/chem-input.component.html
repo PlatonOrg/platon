@@ -13,6 +13,8 @@
     [placeholder]="state.placeholder"
     [value]="text"
     (input)="onInput(field.value)"
+    [ngClass]="state.css | css : 'class'"
+    [ngStyle]="state.css | css : 'style'"
   />
 
   } @if (state.helpers && !state.disabled) {
@@ -32,7 +34,12 @@
   }
 
   <!-- the preview repeats the field for the eyes: a screen reader already reads the field -->
-  <div class="preview" aria-hidden="true">
+  <div
+    class="preview"
+    aria-hidden="true"
+    [ngClass]="state.previewCss | css : 'class'"
+    [ngStyle]="state.previewCss | css : 'style'"
+  >
     @for (part of parts; track $index) { @switch (part.kind) { @case ('sub') {<sub>{{ part.text }}</sub
     >} @case ('sup') {<sup>{{ part.text }}</sup
     >} @case ('state') {<span class="state">{{ part.text }}</span

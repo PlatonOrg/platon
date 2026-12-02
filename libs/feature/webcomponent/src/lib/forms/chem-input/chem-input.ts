@@ -4,6 +4,8 @@ export interface ChemInputState extends IWebComponent {
   value: string
   mode: 'formula' | 'equation'
   placeholder: string
+  css: string
+  previewCss: string
   helpers: boolean
   disabled: boolean
 }
@@ -44,6 +46,16 @@ export const ChemInputComponentDefinition = defineWebComponent({
         type: 'boolean',
         default: false,
         description: 'Désactiver le champ de saisie ?',
+      },
+      css: {
+        type: 'string',
+        default: '',
+        description: 'CSS pour la zone de saisie. Voir API CSS.',
+      },
+      previewCss: {
+        type: 'string',
+        default: '',
+        description: 'CSS pour la prévisualisation. Voir API CSS.',
       },
     },
   },

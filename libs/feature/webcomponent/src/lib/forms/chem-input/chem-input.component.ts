@@ -11,6 +11,7 @@ import {
   ViewChild,
   inject,
 } from '@angular/core'
+import { CssPipeModule } from '../../shared/pipes/css.pipe'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { WebComponent, WebComponentHooks } from '../../web-component'
 import { WebComponentChangeDetectorService } from '../../web-component-change-detector.service'
@@ -47,7 +48,7 @@ const EQUATION_HELPERS: Helper[] = [
   templateUrl: 'chem-input.component.html',
   styleUrls: ['chem-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BaseModule],
+  imports: [BaseModule, CssPipeModule],
 })
 @WebComponent(ChemInputComponentDefinition)
 export class ChemInputComponent implements OnDestroy, WebComponentHooks<ChemInputState> {
