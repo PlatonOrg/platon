@@ -1,4 +1,4 @@
-import { CHEMICAL_ELEMENTS } from '../chem-input.elements'
+import { CHEMICAL_ELEMENTS } from './chem-input.elements'
 import { ChemFormulaError } from './chem-input.errors'
 import { parseEquation, parseFormula } from './chem-input.parser'
 import { Validation } from './chem-input.types'

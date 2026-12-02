@@ -1,4 +1,4 @@
-import { CHEMICAL_ELEMENTS } from '../chem-input.elements'
+import { CHEMICAL_ELEMENTS } from './chem-input.elements'
 import {
   ARROW_RE,
   BARE_CHARGE_RE,

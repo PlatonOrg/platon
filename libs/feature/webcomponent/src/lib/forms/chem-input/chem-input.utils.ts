@@ -1,12 +1,15 @@
 /**
- * Logique pure (sans Angular) de `wc-chem-input` : analyse, validation et aperçu d'une formule ou d'une
- * équation chimique pendant la frappe.
+ * Public entry point for the pure (non-Angular) logic of `wc-chem-input`.
  *
- * Même grammaire que `clib.py`, la bibliothèque de chimie des graders (voir ce fichier pour la
- * justification de chaque règle, recalée sur le source de `chemeq` : chemeq.cc/.y/.l). Ce module ne sert
- * qu'au retour immédiat à l'élève, sans aller-retour serveur : `clib.py` reste la seule source de vérité
- * pour la note. Toute divergence entre les deux est un bug : `chem-input.utils.spec.ts` rejoue les cas
- * calculés par `clib.py` (`chem-input.parity-cases.ts`).
+ * Exposes parsing, validation, and preview features for chemical formulas
+ * and equations defined in the `chemistry/` folder.
+ *
+ * The grammar is aligned with `clib.py` (based on `chemeq.cc/.y/.l`).
+ * This logic provides immediate feedback to the student while typing;
+ * `clib.py` remains the single source of truth for grading.
+ *
+ * Compatibility between the two implementations is verified by parity
+ * tests (`chem-input.utils.spec.ts`).
  */
 
 export * from './chemistry/chem-input.types'

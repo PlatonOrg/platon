@@ -1,8 +1,8 @@
 /**
- * Symboles des 103 éléments de la table de WIMS (slib/chemistry/molecule, de H à Lr : les clés de
- * wims_atomic_masses.json), dans l'ordre des numéros atomiques. C'est l'ensemble que `clib.py` accepte
- * dans le grader : le composant valide la saisie avec la même table, pour ne jamais accepter ce que le
- * grader refuse (ni l'inverse).
+ * Symbols of the 103 elements in the WIMS table (slib/chemistry/molecule, from H to Lr: the keys of
+ * wims_atomic_masses.json), in atomic number order. This is the set accepted by `clib.py`
+ * in the grader: the component validates input using the same table so it never accepts what the
+ * grader rejects (nor vice versa).
  */
 export const CHEMICAL_ELEMENTS: ReadonlySet<string> = new Set(
   (
