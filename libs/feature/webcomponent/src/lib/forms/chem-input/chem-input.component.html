@@ -1,0 +1,47 @@
+<div class="chem-input" [class.disabled]="state.disabled">
+  <input
+    #field
+    type="text"
+    autocomplete="off"
+    autocapitalize="off"
+    autocorrect="off"
+    spellcheck="false"
+    translate="no"
+    [attr.aria-label]="state.mode === 'equation' ? 'Équation chimique' : 'Formule chimique'"
+    [attr.aria-describedby]="message ? messageId : null"
+    [placeholder]="state.placeholder"
+    [disabled]="state.disabled"
+    [value]="text"
+    (input)="onInput(field.value)"
+  />
+
+  @if (state.helpers && !state.disabled) {
+  <div class="helpers" role="group" aria-label="Insérer une notation">
+    @for (helper of helpers; track helper.insert) {
+    <button
+      type="button"
+      [attr.aria-label]="helper.label"
+      [title]="helper.label"
+      (mousedown)="$event.preventDefault()"
+      (click)="insert(helper)"
+    >
+      {{ helper.insert.trim() }}
+    </button>
+    }
+  </div>
+  }
+
+  <!-- the preview repeats the field for the eyes: a screen reader already reads the field -->
+  <div class="preview" aria-hidden="true">
+    @for (part of parts; track $index) { @switch (part.kind) { @case ('sub') {<sub>{{ part.text }}</sub
+    >} @case ('sup') {<sup>{{ part.text }}</sup
+    >} @case ('state') {<span class="state">{{ part.text }}</span
+    >} @default {<span>{{ part.text }}</span
+    >} } }
+  </div>
+
+  <p class="message" [id]="messageId" aria-live="polite" [class.ok]="valid" [class.error]="!valid && message">
+    {{ message }}
+  </p>
+</div>
+<wc-base [(state)]="state"></wc-base>

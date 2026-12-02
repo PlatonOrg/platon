@@ -9,6 +9,7 @@ import { CodeEditorComponentDefinition } from './forms/code-editor/code-editor'
 import { RadioGroupComponentDefinition } from './forms/radio-group/radio-group'
 import { CheckboxGroupComponentDefinition } from './forms/checkbox-group/checkbox-group'
 import { CircuitComponentDefinition } from './forms/circuit/circuit'
+import { ChemInputComponentDefinition } from './forms/chem-input/chem-input'
 import { SortListComponentDefinition } from './forms/sort-list/sort-list'
 import { TextSelectComponentDefinition } from './forms/text-select/text-select'
 import { AutomatonEditorComponentDefinition } from './forms/automaton-editor/automaton-editor'
@@ -62,6 +63,13 @@ export const WEB_COMPONENTS_BUNDLES: NgeElementDef[] = [
     selector: 'wc-circuit',
     module: () =>
       import(/* webpackChunkName: "wc-circuit" */ './forms/circuit/circuit.module').then((m) => m.CircuitModule),
+  },
+  {
+    selector: 'wc-chem-input',
+    module: () =>
+      import(/* webpackChunkName: "wc-chem-input" */ './forms/chem-input/chem-input.module').then(
+        (m) => m.ChemInputModule
+      ),
   },
   {
     selector: 'wc-code-editor',
@@ -266,6 +274,11 @@ export const WEB_COMPONENTS_REGISTRY: Provider[] = [
     provide: WEB_COMPONENT_DEFINITIONS,
     multi: true,
     useValue: CircuitComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: ChemInputComponentDefinition,
   },
   {
     provide: WEB_COMPONENT_DEFINITIONS,
