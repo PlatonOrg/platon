@@ -1,3 +1,6 @@
+# Reference setup for a server, not used or tested by the CI. The images and the frontend archive of a
+# release come from the Build Release workflow. The `api` image holds everything it needs, including the
+# migrations that its entrypoint runs before it starts, so no volume must hide its `dist` folder.
 services:
   redis:
     restart: always
@@ -44,11 +47,9 @@ services:
       dockerfile: .docker/node/Dockerfile
     image: platon/node
     container_name: platon_api
-    command: node dist/apps/api/main.js
     ports:
       - 4201
     volumes:
-      - dist:/src/dist
       - ./envs:/src/envs
       - ./uploads:/src/uploads
       - ./resources:/src/resources
@@ -83,6 +84,8 @@ services:
       #- .docker/certbot/www:/var/www/certbot
       #- .docker/certbot/conf:/etc/letsencrypt
 
+      # THE FRONTEND OF A RELEASE: extract the `frontend-<sha>.tar.gz` archive of the Build Release
+      # workflow under `apps/` of this volume, nginx reads `apps/web` and `apps/docs` from there
       - dist:/usr/share/nginx/dist
     env_file:
       - .env
