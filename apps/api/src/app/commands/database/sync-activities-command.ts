@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { Command, CommandRunner } from 'nest-commander'
 import * as fs from 'fs'
+import { join } from 'path'
 import { ACTIVITY_MAIN_FILE, ActivityExercise, ActivityExerciseGroup } from '@platon/feature/compiler'
-import { ResourceFileService } from '@platon/feature/resource/server'
+import { RESOURCES_DIR, RESOURCE_DIRS, ResourceFileService } from '@platon/feature/resource/server'
 import { FileNotFoundError, PermissionError } from '@platon/shared/server'
 import { NotFoundResponse } from '@platon/core/common'
 import { DataSource, EntityManager } from 'typeorm'
@@ -22,7 +23,7 @@ export class SyncActivities extends CommandRunner {
   }
 
   public async run(): Promise<void> {
-    const path = './resources/activites'
+    const path = join(RESOURCES_DIR, RESOURCE_DIRS.ACTIVITY)
     try {
       let dirs = fs.readdirSync(path)
       dirs = dirs.filter((dir) => !dir.startsWith('.'))
@@ -99,15 +100,29 @@ export class SyncActivities extends CommandRunner {
 
     // Iterate over each group in the input data
     for (const key in inputData.exerciseGroups) {
-      // eslint-disable-next-line no-prototype-builtins
-      if (inputData.exerciseGroups.hasOwnProperty(key)) {
+      if (Object.prototype.hasOwnProperty.call(inputData.exerciseGroups, key)) {
         const group = inputData.exerciseGroups[key]
 
         // Ensure group is an array of ActivityExercise
         if (Array.isArray(group) && group.every((item) => this.isActivityExercise(item))) {
           transformedData[key] = {
             name: `Groupe ${key}`,
-            exercises: group as ActivityExercise[],
+            grader: { type: 'empty' },
+            exercises: group.map((item) => ({
+              ...item,
+              groupId: (item as any).groupId ?? key,
+            })) as ActivityExercise[],
+          }
+        }
+        // Group already existing but missing the groupId
+        else if (group && typeof group === 'object' && 'exercises' in group && Array.isArray(group.exercises)) {
+          transformedData[key] = {
+            name: (group as any).name ?? `Groupe ${key}`,
+            grader: (group as any).grader ?? { type: 'empty' },
+            exercises: group.exercises.map((item) => ({
+              ...item,
+              groupId: (item as any).groupId ?? key,
+            })) as ActivityExercise[],
           }
         }
       }

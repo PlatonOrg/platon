@@ -15,7 +15,7 @@ import path from 'path'
 import { ResourcePermissionService } from '../permissions/permissions.service'
 import { ResourceEntity } from '../resource.entity'
 import { ResourceService } from '../resource.service'
-import { Repo } from './repo'
+import { RESOURCE_DIRS, Repo } from './repo'
 import { README_PLE } from './snippets'
 import { ResourceDependencyService } from '../dependency'
 
@@ -67,11 +67,7 @@ export class ResourceFileService {
     const user = req?.user
     const permissions = await this.permissionService.userPermissionsOnResource({ resource, req })
 
-    const directory = {
-      CIRCLE: 'circles',
-      ACTIVITY: 'activites',
-      EXERCISE: 'exercises',
-    }[resource.type]
+    const directory = RESOURCE_DIRS[resource.type]
 
     const commentedExtendsExpr = (resourceId: string, resourceVersion: string) =>
       `// @extends /${resourceId}:${resourceVersion}/${EXERCISE_MAIN_FILE} \n// ⬆︎ Garder cette ligne commentée.`
@@ -213,10 +209,13 @@ export class ResourceFileService {
       dependencyResolver: dependencyResolver,
     })
     await compiler.compile(Buffer.from((await buffer).buffer).toString())
-
     const source = await compiler.output(overrides)
 
-    source.variables.author = resource.ownerId
+    if (source.errors.length > 0) {
+      throw new BadRequestResponse(source.errors.map((error) => error.description).join('\n'))
+    }
+
+    source.variables['author'] = resource.ownerId
     return { source, resource, compiler }
   }
 

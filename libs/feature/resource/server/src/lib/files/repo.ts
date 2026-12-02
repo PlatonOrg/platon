@@ -30,6 +30,20 @@ const DEFAULT_BRANCH = 'main'
 
 export const RESOURCES_DIR = Path.join(process.cwd(), 'resources')
 
+/** The folders of `RESOURCES_DIR` that hold the repositories of the resources of each type. */
+export const RESOURCE_DIRS = { CIRCLE: 'circles', ACTIVITY: 'activites', EXERCISE: 'exercises' } as const
+
+const CIRCLES_DIR = Path.join(RESOURCES_DIR, RESOURCE_DIRS.CIRCLE)
+
+/** The templates that a new repository starts from, one folder for each resource type. */
+const TEMPLATES_DIR = Path.join(RESOURCES_DIR, 'templates')
+
+/** Where the upload route of the file controller stores the files it receives, and where `Repo.upload` takes them from. */
+export const UPLOADS_DIR = Path.join(RESOURCES_DIR, 'uploads')
+
+/** Where the bundle route of the file controller stores the bundles it receives, and where `Repo` reads them. */
+export const BUNDLES_DIR = Path.join(RESOURCES_DIR, 'bundles')
+
 interface User {
   name: string
   email?: string
@@ -38,6 +52,35 @@ interface User {
 type Node = ResourceFile
 
 const removeLeadingSlash = (path: string) => (path.startsWith('/') ? path.slice(1) : path)
+
+const isInside = (root: string, path: string) => path.startsWith(root + Path.sep)
+
+// Git reads commands to run from its directory, whose name some file systems match whatever the case
+const isInGitDir = (root: string, path: string) =>
+  Path.relative(root, path)
+    .split(Path.sep)
+    .some((segment) => segment.toLowerCase() === '.git')
+
+const exists = (path: string): boolean => {
+  try {
+    fs.lstatSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** `segments` below `root`, or `undefined` if they lead out of it. */
+const below = (root: string, ...segments: string[]): string | undefined => {
+  const path = Path.resolve(root, ...segments)
+  return isInside(root, path) ? path : undefined
+}
+
+/** The default exercise of a circle, if the circle has one. */
+const circleDefault = (circle?: string): string | undefined => {
+  const path = circle ? below(CIRCLES_DIR, circle, 'default.ple') : undefined
+  return path && fs.existsSync(path) ? path : undefined
+}
 
 export class Repo {
   private ignoreCommits = false
@@ -48,6 +91,17 @@ export class Repo {
   }
 
   private constructor(private readonly root: string, private readonly user: User) {}
+
+  private async gitClient(dir: string) {
+    const client = simpleGit(dir)
+    if (this.user.name) {
+      await client.addConfig('user.name', this.user.name, false, 'local')
+    }
+    if (this.user.email) {
+      await client.addConfig('user.email', this.user.email, false, 'local')
+    }
+    return client
+  }
 
   static async get(
     name: string,
@@ -86,23 +140,12 @@ export class Repo {
             Object.entries(options.defaultFiles).map(([path, content]) => instance.touch(path, content))
           )
         } else {
-          let src = undefined
-          const parentCircleDefault = options?.parentCircle
-            ? Path.join(RESOURCES_DIR, 'circles', options?.parentCircle, 'default.ple')
-            : undefined
-          if (parentCircleDefault && fs.existsSync(parentCircleDefault)) {
-            src = parentCircleDefault
-          } else {
-            const userCircleDefault = options?.userCircle
-              ? Path.join(RESOURCES_DIR, 'circles', options?.userCircle, 'default.ple')
-              : undefined
-            src = userCircleDefault && fs.existsSync(userCircleDefault) ? userCircleDefault : undefined
+          const src = circleDefault(options?.parentCircle) ?? circleDefault(options?.userCircle)
+          const template = options?.type ? below(TEMPLATES_DIR, options.type.toLowerCase()) : undefined
+          if (template) {
+            await fs.promises.cp(template, dir, { recursive: true, force: true })
           }
-          await fs.promises.cp(Path.join(RESOURCES_DIR, 'templates', options?.type?.toLowerCase() as string), dir, {
-            recursive: true,
-            force: true,
-          })
-          if (src && options?.type === 'EXERCISE') {
+          if (template && src && options?.type === 'EXERCISE') {
             await fs.promises.cp(src, Path.join(dir, EXERCISE_MAIN_FILE), { force: true })
           }
         }
@@ -163,7 +206,7 @@ export class Repo {
   async touch(path: string, content?: string): Promise<void> {
     const abspath = this.abspath(path)
     if (path === EXERCISE_CONFIG_FILE && !content) {
-      await fs.promises.cp(Path.join(RESOURCES_DIR, 'templates', 'exercise-optional', EXERCISE_CONFIG_FILE), abspath)
+      await fs.promises.cp(Path.join(TEMPLATES_DIR, 'exercise-optional', EXERCISE_CONFIG_FILE), abspath)
     } else {
       await fs.promises.writeFile(abspath, content || '')
     }
@@ -338,6 +381,7 @@ export class Repo {
     const dstpath = Path.dirname(abspath)
 
     const zip = new AdmZip(abspath)
+    this.checkEntries(dstpath, zip.getEntries())
 
     const asyncUnzip = promisify(zip.extractAllToAsync.bind(zip))
     await asyncUnzip(dstpath, true, false)
@@ -369,6 +413,14 @@ export class Repo {
       throw new FileNotFoundError(file)
     }
 
+    // A directory comes with everything under it
+    const extracted = zip
+      .getEntries()
+      .filter(
+        ({ entryName }) => entryName === entry.entryName || (entry.isDirectory && entryName.startsWith(entry.entryName))
+      )
+    this.checkEntries(dstpath, extracted)
+
     zip.extractEntryTo(entry, dstpath, true, true)
 
     await this.commit(`unzip ${path}`)
@@ -380,12 +432,28 @@ export class Repo {
     return zip.getEntries().map((entry) => entry.entryName)
   }
 
-  async upload(src: string, dst: string) {
+  /**
+   * Moves the file `src`, which the upload route stored in the uploads folder, to `dst`.
+   * @param src Path of the stored file, relative to the working directory or absolute.
+   * @param dst Target path relative to the current directory.
+   * @returns The name of the file in the repository, which differs from `dst` if it already existed.
+   * @throws `PermissionError`: If `src` is not a file of the uploads folder.
+   */
+  async upload(src: string, dst: string): Promise<string> {
+    const uploaded = below(UPLOADS_DIR, Path.resolve(src))
+    if (!uploaded || Path.dirname(uploaded) !== UPLOADS_DIR) {
+      throw new PermissionError(`${src}: is not an uploaded file`)
+    }
+
     const abspath = this.abspath(dst)
     const dirname = Path.dirname(abspath)
     const basename = Path.basename(abspath)
-    await fs.promises.rename(src, uniquifyFileName(dirname, basename))
+    const pathWithNewName = uniquifyFileName(dirname, basename)
+    await fs.promises.rename(uploaded, pathWithNewName)
     await this.commit(`upload ${dst}`)
+    const parts = pathWithNewName.split(/[/\\]/)
+    const fileName = parts.pop()
+    return fileName === undefined ? '' : fileName // return '' if cannot parse the new name should not append
   }
 
   // Git
@@ -393,16 +461,14 @@ export class Repo {
   async commit(message: string): Promise<boolean> {
     if (this.ignoreCommits) return false
 
-    // add all
-    await git
-      .statusMatrix(this.repo)
-      .then((status) =>
-        Promise.all(
-          status.map(([filepath, , worktreeStatus]) =>
-            worktreeStatus ? git.add({ ...this.repo, filepath }) : git.remove({ ...this.repo, filepath })
-          )
-        )
-      )
+    const status = await git.statusMatrix(this.repo)
+    const toAdd = status.filter(([, , worktreeStatus]) => worktreeStatus).map(([filepath]) => filepath)
+    const toRemove = status.filter(([, , worktreeStatus]) => !worktreeStatus).map(([filepath]) => filepath)
+
+    if (toAdd.length) await git.add({ ...this.repo, filepath: toAdd })
+    for (const filepath of toRemove) {
+      await git.remove({ ...this.repo, filepath })
+    }
 
     await git.commit({
       ...this.repo,
@@ -417,7 +483,8 @@ export class Repo {
   async bundle(version = LATEST) {
     return await withTempFile(
       async (path) => {
-        await simpleGit(this.root).raw('bundle', 'create', path, 'HEAD', version === LATEST ? DEFAULT_BRANCH : 'latest')
+        const client = await this.gitClient(this.root)
+        await client.raw('bundle', 'create', path, 'HEAD', version === LATEST ? DEFAULT_BRANCH : 'latest')
         return path
       },
       { prefix: 'bundles', suffix: '.git', cleanup: false }
@@ -425,20 +492,16 @@ export class Repo {
   }
 
   async mergeBundle(name: string) {
-    await simpleGit(this.repo.dir).pull(['--rebase', Path.join(RESOURCES_DIR, 'bundles', `${name}.git`)])
+    const client = await this.gitClient(this.repo.dir)
+    await client.pull(['--rebase', Path.join(BUNDLES_DIR, `${name}.git`)])
   }
 
   async copy(to: Repo) {
     try {
-      await simpleGit(this.root).raw(
-        'bundle',
-        'create',
-        Path.join(RESOURCES_DIR, 'bundles', `${this.resource}.git`),
-        'HEAD',
-        'main'
-      )
+      const client = await this.gitClient(this.root)
+      await client.raw('bundle', 'create', Path.join(BUNDLES_DIR, `${this.resource}.git`), 'HEAD', 'main')
       await to.mergeBundle(this.resource)
-      await fs.promises.rm(Path.join(RESOURCES_DIR, 'bundles', `${this.resource}.git`))
+      await fs.promises.rm(Path.join(BUNDLES_DIR, `${this.resource}.git`))
     } catch (error) {
       console.error('Failed to merge bundle', error)
       throw error
@@ -447,9 +510,11 @@ export class Repo {
 
   async archive(path = ROOT, version = LATEST) {
     version = version === LATEST ? 'HEAD' : version
+    const treeish = path === ROOT ? version : `${version}:${path}`
     return withTempFile(
       async (tmppath) => {
-        await simpleGit(this.repo.dir).raw(['archive', '-o', tmppath, `${version}:${path}`])
+        const client = await this.gitClient(this.repo.dir)
+        await client.raw(['archive', '-o', tmppath, treeish])
         return tmppath
       },
       { prefix: 'archives', suffix: '.zip', cleanup: false }
@@ -479,11 +544,13 @@ export class Repo {
       args.push('-i')
     }
 
-    return simpleGit(this.root).grep(query, args)
+    const client = await this.gitClient(this.root)
+    return client.grep(query, args)
   }
 
   async versions(): Promise<FileVersions> {
-    const tags = await simpleGit(this.repo.dir).tags({
+    const client = await this.gitClient(this.repo.dir)
+    const tags = await client.tags({
       '--format': '%(refname:lstrip=2) %(taggername) %(taggeremail) %(creatordate:iso-strict) %(subject)',
     })
 
@@ -516,7 +583,8 @@ export class Repo {
   }
 
   async describe(): Promise<string> {
-    return simpleGit(this.root).raw('describe', '--always')
+    const client = await this.gitClient(this.root)
+    return client.raw('describe', '--always')
   }
 
   async withNoCommit<T = unknown>(consumer: () => Promise<T>): Promise<T> {
@@ -528,27 +596,49 @@ export class Repo {
     }
   }
 
+  /**
+   * The absolute form of `path`, relative to the repository or already absolute.
+   * @throws `PermissionError` if it leads outside the repository or into its git directory.
+   */
   private abspath(path = ROOT, authorizeRoot = false) {
     path = (path || ROOT).trim()
-    if (path.startsWith('/')) {
-      // ensure that path does not point to a file outside of self.root
-      if (!path.startsWith(this.root + '/')) {
-        throw new PermissionError(`${path}: points to an invalid file`)
-      }
-      return path
-    }
 
-    if (path === '.') {
+    if (path === ROOT || (authorizeRoot && Path.resolve(this.root, path) === this.root)) {
       if (authorizeRoot) return this.root
       throw new PermissionError('path should not points to root.')
     }
 
-    // ensure that path does not point to a file outside of self.root
-    const abspath = Path.resolve(Path.join(this.root, path))
-    if (!abspath.startsWith(this.root + '/')) {
+    // Resolved first: `..` segments must not survive the check, even in an absolute path
+    const abspath = Path.resolve(this.root, path)
+    if (!isInside(this.root, abspath) || isInGitDir(this.root, abspath) || this.linksAway(abspath)) {
       throw new PermissionError(`${path}: points to an invalid file`)
     }
     return abspath
+  }
+
+  /** Whether a symbolic link on the way to `abspath` leads outside the repository or into its git directory. */
+  private linksAway(abspath: string): boolean {
+    let existing = abspath
+    while (existing !== this.root && !exists(existing)) {
+      existing = Path.dirname(existing)
+    }
+    if (existing === this.root) return false
+
+    try {
+      const root = fs.realpathSync(this.root)
+      const target = fs.realpathSync(existing)
+      return (target !== root && !isInside(root, target)) || isInGitDir(root, target)
+    } catch {
+      return true // a link to nothing: writing to it would create its target
+    }
+  }
+
+  private checkEntries(dstpath: string, entries: AdmZip.IZipEntry[]): void {
+    entries.forEach(({ entryName }) => {
+      // The name under which AdmZip writes the entry: `\` read as `/`, `..` stopping at the destination
+      const written = Path.posix.normalize(`/${entryName.split('\\').join('/')}`)
+      this.abspath(Path.join(dstpath, written), true)
+    })
   }
 
   async log() {
@@ -576,26 +666,32 @@ export class Repo {
   }
 
   async getCurrentBranch() {
-    return (await simpleGit(this.root).branch()).current
+    const client = await this.gitClient(this.root)
+    return (await client.branch()).current
   }
 
   async checkout(branch: string) {
-    await simpleGit(this.root).checkout(branch)
+    const client = await this.gitClient(this.root)
+    await client.checkout(branch)
   }
 
   async checkoutTag(tag: string) {
-    await simpleGit(this.root).checkout('tags/' + tag, ['-f'])
+    const client = await this.gitClient(this.root)
+    await client.checkout('tags/' + tag, ['-f'])
   }
 
   async moveTag(tag: string) {
-    await simpleGit(this.root).raw('tag', '-f', tag, 'HEAD')
+    const client = await this.gitClient(this.root)
+    await client.raw('tag', '-f', tag, 'HEAD')
   }
 
   async checkoutLocalBranch(branch: string) {
-    await simpleGit(this.root).checkoutLocalBranch(branch)
+    const client = await this.gitClient(this.root)
+    await client.checkoutLocalBranch(branch)
   }
 
   async deleteLocalBranch(branch: string) {
-    await simpleGit(this.root).deleteLocalBranch(branch, true)
+    const client = await this.gitClient(this.root)
+    await client.deleteLocalBranch(branch, true)
   }
 }
