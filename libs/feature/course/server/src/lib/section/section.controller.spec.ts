@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing'
-import { ForbiddenResponse, NotFoundResponse } from '@platon/core/common'
+import { ForbiddenResponse, NotFoundResponse, User } from '@platon/core/common'
 import { IRequest } from '@platon/core/server'
 import { Optional } from 'typescript-optional'
 import { CoursePermissionsService } from '../permissions/permissions.service'
