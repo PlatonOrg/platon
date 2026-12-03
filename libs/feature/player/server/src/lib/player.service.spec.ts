@@ -5,9 +5,9 @@ import { createUserEntity } from '@platon/core/testing/server'
 import { DataSource } from 'typeorm'
 import { PlayerService } from './player.service'
 import { SandboxService } from './sandboxes/sandbox.service'
-import { EventService } from '@platon/core/server'
+import { EventService, IRequest } from '@platon/core/server'
 import { AnswerService, SessionService } from '@platon/feature/result/server'
-import { ActivityService, CourseNotificationService } from '@platon/feature/course/server'
+import { ActivityService, CourseNotificationService, CoursePermissionsService } from '@platon/feature/course/server'
 import { ResourceFileService } from '@platon/feature/resource/server'
 import { PeerService } from '@platon/feature/peer/server'
 import {
@@ -15,8 +15,6 @@ import {
   createMockActivitySession,
   createMockActivityEntity,
   createMockAnswer,
-  // createMockExercisePlayer,
-  // createMockActivityPlayer,
 } from './factories/player.factory'
 import { withActivityPlayer } from '@platon/feature/player/common'
 
@@ -44,8 +42,6 @@ describe('PlayerService', () => {
   let sessionService: jest.Mocked<SessionService>
   let activityService: jest.Mocked<ActivityService>
   let resourceFileService: jest.Mocked<ResourceFileService>
-  // let peerService: jest.Mocked<PeerService>
-  // let eventService: jest.Mocked<EventService>
   let dataSource: any
   let mockEntityManager: any
 
@@ -126,6 +122,12 @@ describe('PlayerService', () => {
             notifyExerciseChanges: jest.fn(),
           },
         },
+        {
+          provide: CoursePermissionsService,
+          useValue: {
+            ensureActivityReadPermission: jest.fn(),
+          },
+        },
       ],
     }).compile()
 
@@ -135,8 +137,6 @@ describe('PlayerService', () => {
     sessionService = module.get(SessionService)
     activityService = module.get(ActivityService)
     resourceFileService = module.get(ResourceFileService)
-    // peerService = module.get(PeerService)
-    // eventService = module.get(EventService)
   })
 
   afterEach(() => {
@@ -301,7 +301,8 @@ describe('PlayerService', () => {
       activityService.updateActivitiesDates.mockResolvedValue({ start: undefined, end: undefined })
 
       const user = createUserEntity()
-      const result = await service.playActivity('activity-test-id', user as any)
+      const mockReq = { user: user } as unknown as IRequest
+      const result = await service.playActivity('activity-test-id', mockReq)
 
       expect(sessionService.findUserActivity).toHaveBeenCalledWith('activity-test-id', user.id)
       expect(activityService.findByIdForUser).not.toHaveBeenCalled()
@@ -319,7 +320,8 @@ describe('PlayerService', () => {
       activityService.updateActivitiesDates.mockResolvedValue({ start: undefined, end: undefined })
 
       const user = createUserEntity()
-      const result = await service.playActivity('activity-test-id', user as any)
+      const mockReq = { user: user } as unknown as IRequest
+      const result = await service.playActivity('activity-test-id', mockReq)
 
       expect(activityService.findByIdForUser).toHaveBeenCalledWith('activity-test-id', user)
       expect(sessionService.create).toHaveBeenCalled()
@@ -332,7 +334,8 @@ describe('PlayerService', () => {
       sessionService.findUserActivity.mockResolvedValue(activitySession as any)
 
       const user = createUserEntity()
-      await service.playActivity('activity-test-id', user as any)
+      const mockReq = { user: user } as unknown as IRequest
+      await service.playActivity('activity-test-id', mockReq)
 
       expect(activityService.updateActivitiesDates).not.toHaveBeenCalled()
     })
@@ -344,7 +347,8 @@ describe('PlayerService', () => {
       activityService.updateActivitiesDates.mockResolvedValue({ start: undefined, end: undefined })
 
       const user = createUserEntity()
-      await service.playActivity('activity-test-id', user as any)
+      const mockReq = { user: user } as unknown as IRequest
+      await service.playActivity('activity-test-id', mockReq)
 
       expect(activityService.updateActivitiesDates).toHaveBeenCalledWith([activity])
     })
@@ -372,7 +376,9 @@ describe('PlayerService', () => {
         sessionService.findUserActivity.mockResolvedValue(session as any)
         sessionService.consumeResumeGrant.mockResolvedValue(true)
 
-        await service.playActivity('activity-test-id', createUserEntity() as any)
+        const user = createUserEntity()
+        const mockReq = { user: user } as unknown as IRequest
+        await service.playActivity('activity-test-id', mockReq)
 
         expect(sessionService.consumeResumeGrant).toHaveBeenCalledWith('activity-session-id')
         expect(withActivityPlayer).toHaveBeenLastCalledWith(session)
@@ -384,7 +390,9 @@ describe('PlayerService', () => {
         sessionService.findUserActivity.mockResolvedValue(session as any)
         sessionService.consumeResumeGrant.mockResolvedValue(false)
 
-        await service.playActivity('activity-test-id', createUserEntity() as any)
+        const user = createUserEntity()
+        const mockReq = { user: user } as unknown as IRequest
+        await service.playActivity('activity-test-id', mockReq)
 
         expect(withActivityPlayer).toHaveBeenLastCalledWith(session)
         expect(session.resumeGranted).toBe(false)
@@ -395,7 +403,9 @@ describe('PlayerService', () => {
           createMockActivitySession({ activity: createMockActivityEntity() }) as any
         )
 
-        await service.playActivity('activity-test-id', createUserEntity() as any)
+        const user = createUserEntity()
+        const mockReq = { user: user } as unknown as IRequest
+        await service.playActivity('activity-test-id', mockReq)
 
         expect(sessionService.consumeResumeGrant).not.toHaveBeenCalled()
       })

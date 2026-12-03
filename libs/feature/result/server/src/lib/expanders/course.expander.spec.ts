@@ -10,12 +10,19 @@ import { CourseExpander } from './course.expander'
 
 describe('CourseExpander', () => {
   let expander: CourseExpander
-  let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'findViewsByCourseIds'>>
+  let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'findViewsByCourseIds' | 'restrictionSubject'>>
   let activityRepository: MockRepository<ActivityEntity>
   let sessionRepository: MockRepository<SessionEntity>
 
   beforeEach(async () => {
-    courseMemberService = { findViewsByCourseIds: jest.fn() }
+    courseMemberService = {
+      findViewsByCourseIds: jest.fn(),
+      restrictionSubject: jest.fn().mockResolvedValue({
+        userId: 'user-1',
+        memberIds: new Set(),
+        groupIds: new Set(),
+      }),
+    }
     activityRepository = mockRepository<ActivityEntity>()
     sessionRepository = mockRepository<SessionEntity>()
 

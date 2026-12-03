@@ -9,7 +9,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon'
 import { NzMenuModule } from 'ng-zorro-antd/menu'
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox'
 
-import { Activity, ActivityMember } from '@platon/feature/course/common'
+import { Activity, ActivityMemberView } from '@platon/feature/course/common'
 import { ResultService } from '@platon/feature/result/browser'
 import { UserResults } from '@platon/feature/result/common'
 import { CourseService } from '../../api/course.service'
@@ -32,7 +32,7 @@ export class CsvDownloadButtonComponent implements OnInit {
   @Input() name!: string
 
   groups: { id: string; name: string; groupId: string; courseId: string; checked: boolean }[] = []
-  activityMembers: ActivityMember[] = []
+  activityMembers: ActivityMemberView[] = []
   hasToCheckGroups = false
 
   async ngOnInit(): Promise<void> {

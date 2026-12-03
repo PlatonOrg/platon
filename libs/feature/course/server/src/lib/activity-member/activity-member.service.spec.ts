@@ -50,100 +50,54 @@ describe('ActivityMemberService', () => {
   })
 
   describe('search', () => {
-    it('devrait masquer le user non résolu dans les résultats', async () => {
-      const qb = mockSelectQueryBuilder<ActivityMemberEntity>()
-      qb.getManyAndCount.mockResolvedValue([[{ id: 'm1', user: {} }], 1] as never)
-      repository.createQueryBuilder.mockReturnValue(qb)
+    it('devrait retourner les membres de la vue et le total', async () => {
+      const members = [
+        {
+          id: 'u1',
+          activityId: 'activity-1',
+          username: 'user1',
+        },
+        {
+          id: 'u2',
+          activityId: 'activity-1',
+          username: 'user2',
+        },
+      ] as ActivityMemberView[]
 
-      const [items] = await service.search('activity-1')
+      view.findAndCount.mockResolvedValue([members, 2])
 
-      expect(items[0].user).toBeUndefined()
-    })
-  })
+      const result = await service.search('activity-1')
 
-  describe('create', () => {
-    it('devrait créer le membre et notifier', async () => {
-      const member = { id: 'm1' } as ActivityMemberEntity
-      repository.create.mockReturnValue(member)
-      repository.save.mockResolvedValue(member)
-      view.find.mockResolvedValue([])
+      expect(view.findAndCount).toHaveBeenCalledWith({
+        where: { activityId: 'activity-1' },
+      })
 
-      const result = await service.create({ activityId: 'activity-1' })
-
-      expect(notificationService.notifyActivityMemberBeingCreated).toHaveBeenCalled()
-      expect(result).toBe(member)
-    })
-  })
-
-  describe('update', () => {
-    it('devrait remplacer les membres et notifier les nouveaux', async () => {
-      view.find.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'new-1' }] as ActivityMemberView[])
-
-      const manager = {
-        delete: jest.fn(),
-        create: jest.fn((_entity, data) => data),
-        save: jest.fn((data) => Promise.resolve(data)),
-      }
-      dataSource.transaction.mockImplementation((fn) => fn(manager))
-
-      await service.update('activity-1', [{ userId: 'u1' }])
-
-      expect(manager.delete).toHaveBeenCalledWith(ActivityMemberEntity, { activityId: 'activity-1' })
-      expect(notificationService.notifyActivityMemberBeingCreated).toHaveBeenCalledWith([{ id: 'new-1' }])
+      expect(result).toEqual([members, 2])
     })
 
-    it('ne devrait pas notifier si aucun nouveau membre', async () => {
-      const same = [{ id: 'same-1' }] as ActivityMemberView[]
-      view.find.mockResolvedValueOnce(same).mockResolvedValueOnce(same)
+    it('devrait retourner une liste vide si aucun membre', async () => {
+      view.findAndCount.mockResolvedValue([[], 0])
 
-      const manager = { delete: jest.fn(), create: jest.fn(), save: jest.fn().mockResolvedValue([]) }
-      dataSource.transaction.mockImplementation((fn) => fn(manager))
-
-      await service.update('activity-1', [])
-
-      expect(notificationService.notifyActivityMemberBeingCreated).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('delete', () => {
-    it('devrait supprimer le membre', async () => {
-      await service.delete('activity-1', 'm1')
-
-      expect(repository.delete).toHaveBeenCalledWith({ activityId: 'activity-1', id: 'm1' })
+      await expect(service.search('activity-1')).resolves.toEqual([[], 0])
     })
   })
 
   describe('isMember', () => {
     it('devrait retourner true si trouvé', async () => {
-      view.findOne.mockResolvedValue({} as ActivityMemberView)
+      view.findOne.mockResolvedValue({ id: 'u1' } as ActivityMemberView)
 
       await expect(service.isMember('activity-1', 'u1')).resolves.toBe(true)
+
+      expect(view.findOne).toHaveBeenCalledWith({
+        where: { activityId: 'activity-1', id: 'u1' },
+        select: { id: true },
+      })
     })
 
     it('devrait retourner false sinon', async () => {
       view.findOne.mockResolvedValue(null)
 
       await expect(service.isMember('activity-1', 'u1')).resolves.toBe(false)
-    })
-  })
-
-  describe('isPrivateMember', () => {
-    it('devrait retourner false si aucun résultat', async () => {
-      view.findOne.mockResolvedValue(null)
-
-      await expect(service.isPrivateMember('activity-1', 'u1')).resolves.toBe(false)
-    })
-
-    it('devrait retourner true si memberId est renseigné (membre direct)', async () => {
-      view.findOne.mockResolvedValue({ memberId: 'member-1' } as ActivityMemberView)
-
-      await expect(service.isPrivateMember('activity-1', 'u1')).resolves.toBe(true)
-    })
-
-    it('devrait retourner false si memberId est absent (membre via groupe)', async () => {
-      view.findOne.mockResolvedValue({ memberId: null } as unknown as ActivityMemberView)
-
-      await expect(service.isPrivateMember('activity-1', 'u1')).resolves.toBe(false)
     })
   })
 })

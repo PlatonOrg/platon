@@ -24,7 +24,7 @@ export class CourseSectionController {
     @UUIDParam('sectionId') sectionId: string
   ): Promise<ItemResponse<CourseSectionDTO>> {
     await this.permissionsService.ensureCourseReadPermission(courseId, req)
-    const optional = await this.service.findById(courseId, sectionId)
+    const optional = await this.service.findById(courseId, sectionId, req.user)
     const resource = Mapper.map(
       optional.orElseThrow(() => new NotFoundResponse(`CourseSection not found: ${sectionId}`)),
       CourseSectionDTO
