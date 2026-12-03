@@ -18,7 +18,7 @@ import {
   PLSourceFile,
   PLVisitor,
 } from './pl.parser'
-import { ActivityExercise, ActivityVariables, Variables } from './pl.variables'
+import { ActivityExercise, ActivityVariables, Variables, normalizeExerciseGroups } from './pl.variables'
 import * as crypto from 'crypto-js'
 
 export const ACTIVITY_MAIN_FILE = 'main.pla'
@@ -31,6 +31,9 @@ export const EXERCISE_CONFIG_FILE_EXTENSION = '.plc'
 export const TEMPLATE_OVERRIDE_FILE_EXTENSION = '.plo'
 export const ACTIVITY_NEXT_FILE_PYTHON = 'next.py'
 export const ACTIVITY_NEXT_FILE_NODE = 'next.js'
+
+/** Variable name segments that would let an exercise reach a prototype instead of a plain variable. */
+const UNSAFE_VARIABLE_PROPS = new Set(['__proto__', 'constructor', 'prototype'])
 
 /**
  * File reference resolver for the PL compiler.
@@ -428,7 +431,8 @@ export class PLCompiler implements PLVisitor {
 
   private async compileActivity(content: string): Promise<void> {
     const variables = JSON.parse(content) as ActivityVariables
-    const groups = variables.exerciseGroups
+    const groups = normalizeExerciseGroups(variables.exerciseGroups)
+    variables.exerciseGroups = groups
     const exercises: ActivityExercise[] = []
 
     const [introduction, conclusion] = await Promise.all([
@@ -518,7 +522,9 @@ export class PLCompiler implements PLVisitor {
    */
   private upsertVariable(variables: Variables, name: string, required = false): [string | null, Variables | null] {
     const props = name.split('.')
-    if (props.find((prop) => !prop)) {
+    // `__proto__` lets an assignment reach Object.prototype instead of the variable object; `constructor`
+    // and `prototype` climb to a class and its instances the same way.
+    if (props.find((prop) => !prop || UNSAFE_VARIABLE_PROPS.has(prop))) {
       this.error(`SyntaxError: ${name}`)
       return [null, null]
     }

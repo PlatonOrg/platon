@@ -1,14 +1,15 @@
 import { Injectable, NestMiddleware, Logger } from '@nestjs/common'
+import { signInUrl } from '@platon/core/common'
 import { AuthService } from '@platon/core/server'
 import { NextFunction, Request, Response } from 'express'
-import { LTIService } from './lti.service'
+import { LTIOldService } from './lti.service.old'
 import { LTIProvider } from './provider'
 
 @Injectable()
 export class LTIMiddleware implements NestMiddleware {
   private readonly logger = new Logger(LTIMiddleware.name)
 
-  constructor(private readonly lti: LTIService, private readonly authService: AuthService) {}
+  constructor(private readonly lti: LTIOldService, private readonly authService: AuthService) {}
 
   async use(req: Request, res: Response, next: NextFunction) {
     if (!req.body?.oauth_consumer_key) {
@@ -54,7 +55,14 @@ export class LTIMiddleware implements NestMiddleware {
       const args = {
         lms,
         lmsUser,
-        payload: provider.body,
+        payload: {
+          id: provider.body.context_id,
+          title: provider.body.context_title,
+          groups: provider.body['custom_groups'],
+          custom_course: provider.body['custom_course'],
+          custom_activity: provider.body['custom_activity'],
+          is_instructor: provider.body.is_instructor,
+        },
         nextUrl,
       }
 
@@ -62,10 +70,10 @@ export class LTIMiddleware implements NestMiddleware {
       await this.lti.interceptLaunch(args)
       this.logger.log(`[LTI MIDDLEWARE] Intercepteurs LTI exécutés, URL finale: ${args.nextUrl}`)
 
-      const redirectUrl = `/login?access-token=${token.accessToken}&refresh-token=${token.refreshToken}&next=${args.nextUrl}`
-      this.logger.log(`[LTI MIDDLEWARE] Redirection vers: ${redirectUrl}`)
+      // The address carries the tokens: only where it leads is logged.
+      this.logger.log(`[LTI MIDDLEWARE] Redirection vers la connexion, puis ${args.nextUrl}`)
 
-      return res.redirect(302, redirectUrl)
+      return res.redirect(302, signInUrl(token, args.nextUrl))
     } catch (error) {
       this.logger.error(`[LTI MIDDLEWARE] Erreur lors du traitement LTI:`, error)
       res.redirect(302, '/')

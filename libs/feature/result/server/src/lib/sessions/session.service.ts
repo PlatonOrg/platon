@@ -17,7 +17,7 @@ import {
   ON_REOPEN_ACTIVITY_EVENT,
   OnReopenActivityEventPayload,
 } from '@platon/feature/course/server'
-import { ActivityVariables } from '@platon/feature/compiler'
+import { ActivityVariables, PLSourceFile } from '@platon/feature/compiler'
 
 @Injectable()
 export class SessionService {
@@ -107,12 +107,12 @@ export class SessionService {
     return session
   }
 
-  async create<TVariables>(
-    input: Partial<SessionEntity<TVariables>>,
-    entityManager?: EntityManager
-  ): Promise<SessionEntity<TVariables>> {
+  /**
+   * Copies the files included by the given source in the media folder, so they can be served to the students.
+   */
+  async linkDependencies(source?: Pick<PLSourceFile, 'resource' | 'dependencies'> | null): Promise<void> {
     await Promise.all(
-      (input.source?.dependencies ?? []).map(async (dependency) => {
+      (source?.dependencies ?? []).map(async (dependency) => {
         const hash = dependency.hash
         const newPath = path.join('resources/media', dependency.hash[0], hash)
 
@@ -123,7 +123,7 @@ export class SessionService {
         if (alreadyExists) return
 
         const { resource, relpath, version } = resolveFileReference('/' + dependency.abspath, {
-          resource: input.source?.resource || '',
+          resource: source?.resource || '',
         })
 
         try {
@@ -134,6 +134,13 @@ export class SessionService {
         }
       })
     )
+  }
+
+  async create<TVariables>(
+    input: Partial<SessionEntity<TVariables>>,
+    entityManager?: EntityManager
+  ): Promise<SessionEntity<TVariables>> {
+    await this.linkDependencies(input.source)
 
     if (entityManager) {
       return entityManager.save(entityManager.create(this.repository.target, input as SessionEntity<TVariables>))
@@ -328,14 +335,39 @@ WHERE session.id = $1;
 
   @OnEvent(ON_REOPEN_ACTIVITY_EVENT)
   async onReopenActivity({ activityId }: OnReopenActivityEventPayload): Promise<void> {
+    // Sessions that were started then terminated also get a one-shot resume permission, so the
+    // student's next player load is not terminated again by `terminateOnLeavePage`.
     await this.repository
       .createQueryBuilder()
       .update(SessionEntity)
       .set({
+        // Both expressions read the row as it was before the update.
+        resumeGranted: () => `CASE
+          WHEN variables->'navigation'->>'started' = 'true' AND variables->'navigation'->>'terminated' = 'true'
+          THEN true
+          ELSE resume_granted
+        END`,
         variables: () => `jsonb_set(variables, '{navigation,terminated}', 'false', false)`,
+        terminatedAt: null,
       })
       .where('activity_id = :activityId and parent_id is null', { activityId })
       .execute()
+  }
+
+  /**
+   * Atomically consumes the one-shot resume permission of an activity session.
+   * Concurrent callers are serialized by the row lock, so only one of them gets `true`.
+   * @param sessionId Id of the root activity session.
+   * @returns `true` if the permission was present and has been removed by this call.
+   */
+  async consumeResumeGrant(sessionId: string): Promise<boolean> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(SessionEntity)
+      .set({ resumeGranted: false })
+      .where('id = :sessionId and parent_id is null and resume_granted', { sessionId })
+      .execute()
+    return (result.affected ?? 0) > 0
   }
 
   @OnEvent(ON_CLOSE_ACTIVITY_EVENT)
@@ -345,6 +377,8 @@ WHERE session.id = $1;
       .update(SessionEntity)
       .set({
         variables: () => `jsonb_set(variables, '{navigation,terminated}', 'true', false)`,
+        resumeGranted: false,
+        terminatedAt: () => 'COALESCE(terminated_at, now())',
       })
       .where('activity_id = :activityId and parent_id is null', { activityId })
       .execute()

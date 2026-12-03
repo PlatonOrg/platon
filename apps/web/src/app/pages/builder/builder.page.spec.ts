@@ -9,7 +9,7 @@ import { NzModalService } from 'ng-zorro-antd/modal'
 import { provideNzIconsTesting } from 'ng-zorro-antd/icon/testing'
 import { of, throwError } from 'rxjs'
 
-import { DialogService, StorageService } from '@platon/core/browser'
+import { NzDialogService, StorageService } from '@platon/core/browser'
 import { InputFileService, ResourceFileService, ResourceService } from '@platon/feature/resource/browser'
 import { Resource } from '@platon/feature/resource/common'
 import { BuilderService } from '@platon/feature/builder/browser'
@@ -157,11 +157,11 @@ describe('BuilderPage', () => {
   let nzModalInfoSpy: jest.SpyInstance
 
   beforeEach(() => {
-    // DialogModule fournit sa propre instance de DialogService via son @NgModule({ providers: [...] }),
+    // DialogModule fournit sa propre instance de NzDialogService via son @NgModule({ providers: [...] }),
     // ce qui masque tout override de provider fourni au niveau racine de TestBed (BuilderPage importe
     // DialogModule directement) : on patch donc le prototype plutôt qu'un provider useValue inefficace.
-    dialogSuccessSpy = jest.spyOn(DialogService.prototype, 'success').mockImplementation(() => undefined as any)
-    dialogErrorSpy = jest.spyOn(DialogService.prototype, 'error').mockImplementation(() => undefined as any)
+    dialogSuccessSpy = jest.spyOn(NzDialogService.prototype, 'success').mockImplementation(() => undefined as any)
+    dialogErrorSpy = jest.spyOn(NzDialogService.prototype, 'error').mockImplementation(() => undefined as any)
 
     // Même piège pour NzModalService (voir le commentaire au-dessus de `activeMocks`).
     nzModalCreateSpy = jest
@@ -439,6 +439,20 @@ describe('BuilderPage', () => {
       await expect(component.canDeactivate()).resolves.toBe(true)
 
       expect(mocks.resourceFileService.update).toHaveBeenCalled()
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
+    })
+
+    it('refuse la sortie et garde les modifications si la sauvegarde échoue quand l\'utilisateur choisit "Sauvegarder"', async () => {
+      const { component, mocks } = await init()
+      mocks.resourceFileService.update = jest.fn().mockReturnValue(throwError(() => new Error('boom')))
+      mocks.resourceFileService.create = jest.fn().mockReturnValue(throwError(() => new Error('boom')))
+      component['overrides'].set({ level: 'expert' })
+      component['hasUnsavedChanges'].set(true)
+      clickButton(mocks, 'Sauvegarder')
+
+      await expect(component.canDeactivate()).resolves.toBe(false)
+
+      expect(component['hasUnsavedChanges']()).toBe(true)
       expect(mocks.resourceService.delete).not.toHaveBeenCalled()
     })
 

@@ -4,9 +4,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { ForbiddenResponse, NotFoundResponse, User, UserRoles } from '@platon/core/common'
 import { DatabaseService, EventService, IRequest, buildSelectQuery } from '@platon/core/server'
-import { ActivityExerciseGroup, ActivitySettings, ActivityVariables, PLSourceFile } from '@platon/feature/compiler'
+import { ActivitySettings, ActivityVariables, PLSourceFile, normalizeExerciseGroups } from '@platon/feature/compiler'
 import {
   ActivityFilters,
+  ActivityReloadPreview,
   CreateActivity,
   ReloadActivity,
   RestrictionList,
@@ -14,6 +15,7 @@ import {
   calculateActivityOpenState,
 } from '@platon/feature/course/common'
 import { ResourceEntity, ResourceFileService, ResourceService } from '@platon/feature/resource/server'
+import { isUUID } from 'class-validator'
 import { CLS_REQ } from 'nestjs-cls'
 import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm'
 import { Optional } from 'typescript-optional'
@@ -35,6 +37,8 @@ import { ActivityGroupEntity } from '../activity-group/activity-group.entity'
 import { ActivityGroupService } from '../activity-group/activity-group.service'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityDatesService } from './activity-dates.service'
+import { diffActivityExercises, planActivityReload } from './activity-reload'
+import { changedExerciseVariables, exerciseReloadRisks } from './exercise-merge'
 
 type ActivityGuard = (activity: ActivityEntity) => void | Promise<void>
 
@@ -187,9 +191,21 @@ export class ActivityService {
     return result
   }
 
-  async updateActivitesOrder(ids: string[]): Promise<void> {
-    const activitiesWithOrder = ids.map((activity, index) => ({ id: activity, order: index }))
-    await this.repository.save(activitiesWithOrder)
+  /**
+   * Gives the activities of a course their place, in the order of `ids`. An id of another course, or
+   * that is no id at all, is left out; the others take the places that follow.
+   */
+  async updateActivitesOrder(courseId: string, ids: string[]): Promise<void> {
+    const candidates = (Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && isUUID(id))
+    if (!candidates.length) return
+    await this.repository.manager.transaction(async (manager) => {
+      const own = await manager.find(ActivityEntity, { where: { courseId, id: In(candidates) }, select: { id: true } })
+      const owned = new Set(own.map(({ id }) => id))
+      const ordered = candidates.filter((id) => owned.has(id))
+      for (const [order, id] of ordered.entries()) {
+        await manager.update(ActivityEntity, { id, courseId }, { order })
+      }
+    })
   }
 
   async update(
@@ -274,17 +290,97 @@ export class ActivityService {
       resourceId: activity.source.resource,
       version: input.version,
     })
-    activity.source = source as PLSourceFile<ActivityVariables>
+    const next = source as PLSourceFile<ActivityVariables>
+    const isPeer = activitySettings?.navigation?.mode === 'peer'
+    // The students of a peer activity compare their answers with each other: their data cannot be split.
+    const plan = isPeer
+      ? planActivityReload(activity.source.variables, next.variables)
+      : planActivityReload(activity.source.variables, next.variables, input.exerciseKeys, input.keepAnswersKeys)
+    const hasChanges = plan.resetExerciseIds.length > 0 || plan.removedExerciseIds.length > 0
+    const hasAdditions = diffActivityExercises(activity.source.variables, plan.variables).some(
+      (diff) => diff.status === 'added'
+    )
+
+    activity.source = { ...next, variables: plan.variables }
     activity.source.variables.settings = activitySettings
 
-    activity = await this.repository.save(activity)
+    // The sessions of the students are updated before saving the activity:
+    // if it fails, the activity keeps its previous version and the reload can be done again.
+    await this.eventService.emitAsync<OnReloadActivityEventPayload>(ON_RELOAD_ACTIVITY_EVENT, {
+      activity,
+      changes:
+        isPeer && (hasChanges || hasAdditions)
+          ? undefined
+          : {
+              resetExerciseIds: plan.resetExerciseIds,
+              removedExerciseIds: plan.removedExerciseIds,
+              patchedExercises: plan.patchedExercises,
+              mergeRule: input.mergeRule,
+            },
+    })
 
-    this.eventService.emit<OnReloadActivityEventPayload>(ON_RELOAD_ACTIVITY_EVENT, { activity })
+    activity = await this.repository.save(activity)
 
     await this.updateActivitiesDates([activity])
     await this.addVirtualColumns(activity)
 
     return activity
+  }
+
+  /**
+   * Compares the activity with its last published version, without changing anything.
+   */
+  async reloadPreview(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityReloadPreview> {
+    const activity = await this.repository.findOne({ where: { courseId, id: activityId } })
+    if (!activity) {
+      throw new NotFoundResponse(`CourseActivity not found: ${activityId}`)
+    }
+    if (guard) {
+      await guard(activity)
+    }
+
+    const { source } = await this.fileService.compile({ resourceId: activity.source.resource })
+    // The state of the navigation is not reliable: only the answers tell who really answered.
+    const started: { id: string; count: number }[] = await this.repository.manager.query(
+      `SELECT exercise->>'id' AS id, COUNT(*)::int AS count
+       FROM "Sessions" session, jsonb_array_elements(session.variables->'navigation'->'exercises') exercise
+       WHERE session.activity_id = $1 AND session.parent_id IS NULL
+         AND EXISTS (SELECT 1 FROM "Answers" answer WHERE answer.session_id = (exercise->>'sessionId')::uuid)
+       GROUP BY 1`,
+      [activityId]
+    )
+
+    const settings = activity.source.variables.settings as ActivitySettings
+    const diffs = diffActivityExercises(
+      activity.source.variables,
+      (source as PLSourceFile<ActivityVariables>).variables
+    )
+    // The title variable can be a default value inherited from a template: it does not identify the exercise.
+    const resources = await this.resourceRepository.find({
+      where: { id: In(diffs.map((diff) => (diff.next ?? diff.previous)?.resource as string)) },
+    })
+    return {
+      fullReset: settings?.navigation?.mode === 'peer',
+      exercises: diffs.map((diff) => {
+        const exercise = diff.next ?? diff.previous
+        return {
+          key: diff.key,
+          status: diff.status,
+          title:
+            resources.find((resource) => resource.id === exercise?.resource)?.name ??
+            String(exercise?.source.variables['title'] ?? ''),
+          startedCount: started.find((item) => item.id === diff.previous?.id)?.count ?? 0,
+          changedVariables:
+            diff.status === 'modified' && diff.previous && diff.next
+              ? changedExerciseVariables(diff.previous.source.variables, diff.next.source.variables)
+              : [],
+          risks:
+            diff.status === 'modified' && diff.previous && diff.next
+              ? exerciseReloadRisks(diff.previous.source, diff.next.source)
+              : [],
+        }
+      }),
+    }
   }
 
   async close(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityEntity> {
@@ -424,7 +520,7 @@ export class ActivityService {
     await Promise.all(
       activities.map(async (activity) => {
         const title = activity.source.variables.title as string
-        const exerciseGroups = (activity.source.variables.exerciseGroups as Record<string, ActivityExerciseGroup>) || {}
+        const exerciseGroups = normalizeExerciseGroups(activity.source.variables.exerciseGroups)
         const hasWritePermission = await this.courseMemberService.hasWritePermission(
           activity.courseId,
           this.request.user

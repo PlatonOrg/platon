@@ -10,6 +10,12 @@ export enum AnswerStates {
   ERROR = 'ERROR',
 }
 
+/** The states of an exercise its student has not answered yet: any other state counts as done. */
+export const UNANSWERED_STATES: readonly AnswerStates[] = [AnswerStates.NOT_STARTED, AnswerStates.STARTED]
+
+/** Whether the student answered the exercise, as progress counts it. */
+export const isExerciseDone = (state: AnswerStates): boolean => !UNANSWERED_STATES.includes(state)
+
 export const AnswerStateIcons: Record<AnswerStates, string> = {
   ANSWERED: 'assignment_turned_in',
   SUCCEEDED: 'check_circle',
@@ -56,5 +62,7 @@ export const answerStateFromGrade = (grade?: number | null): AnswerStates => {
   if (grade === 0) return AnswerStates.FAILED
   if (grade <= 99 && grade >= 1) return AnswerStates.PART_SUCC
   if (grade === -1) return AnswerStates.ERROR
+  // Below -1, a grader did not validate the exercise (a penalty, or a deliberate -100): the student still answered.
+  if (grade < 0) return AnswerStates.STARTED
   return AnswerStates.NOT_STARTED
 }
