@@ -14,6 +14,10 @@ Circuit
 Créer un exercice où l'étudiant manœuvre les interrupteurs d'un schéma électrique pour allumer une lampe ou obtenir une sortie logique donnée. Circuit
 Afficher un schéma électrique en lecture seule dans l'énoncé ou la correction d'un exercice d'électronique. Circuit
 Demander de placer un commutateur à plusieurs positions pour obtenir une tension, un courant ou un montage donné. Circuit
+chemistryInput
+Demander la formule d'une molécule ou d'un ion (eau, ion sulfate, ion ammonium) avec un aperçu des indices et des charges pendant la frappe. chemistryInput
+Faire équilibrer une équation de réaction ou une demi-équation d'oxydoréduction écrite en texte brut. chemistryInput
+Faire écrire l'équation d'une réaction décrite dans l'énoncé, avec les états physiques des espèces (_g, _l, _s, _aq). chemistryInput
 CodeEditor
 Concevoir un exercice de programmation où les étudiants doivent écrire du code complet dans un langage spécifique. CodeEditor
 Créer une activité de débogage où un code avec des erreurs est présenté, et les étudiants doivent identifier et corriger ces erreurs. CodeEditor
