@@ -442,6 +442,20 @@ describe('BuilderPage', () => {
       expect(mocks.resourceService.delete).not.toHaveBeenCalled()
     })
 
+    it('refuse la sortie et garde les modifications si la sauvegarde échoue quand l\'utilisateur choisit "Sauvegarder"', async () => {
+      const { component, mocks } = await init()
+      mocks.resourceFileService.update = jest.fn().mockReturnValue(throwError(() => new Error('boom')))
+      mocks.resourceFileService.create = jest.fn().mockReturnValue(throwError(() => new Error('boom')))
+      component['overrides'].set({ level: 'expert' })
+      component['hasUnsavedChanges'].set(true)
+      clickButton(mocks, 'Sauvegarder')
+
+      await expect(component.canDeactivate()).resolves.toBe(false)
+
+      expect(component['hasUnsavedChanges']()).toBe(true)
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
+    })
+
     it('supprime la ressource et autorise la sortie si l\'utilisateur choisit "Quitter et supprimer"', async () => {
       const { component, mocks } = await init()
       component['hasUnsavedChanges'].set(true)

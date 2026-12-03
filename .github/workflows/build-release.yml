@@ -183,7 +183,9 @@ jobs:
             ${{ env.REGISTRY }}/${{ needs.check-conditions.outputs.image_name }}:${{ needs.check-conditions.outputs.short_sha }}-fe
             ${{ env.REGISTRY }}/${{ needs.check-conditions.outputs.image_name }}:${{ needs.check-conditions.outputs.branch }}-fe-latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # The token of a merged pull request cannot write the cache, and a cache that cannot be written must
+          # not fail a release
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,ignore-error=true' || '' }}
 
       - name: Extract metadata for Docker
         id: meta
@@ -206,7 +208,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # The token of a merged pull request cannot write the cache, and a cache that cannot be written must
+          # not fail a release
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,ignore-error=true' || '' }}
           build-args: |
             NODE_VERSION=${{ env.NODE_VERSION }}
 
