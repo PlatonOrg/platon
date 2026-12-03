@@ -15,8 +15,8 @@ import { CssPipeModule } from '../../shared/pipes/css.pipe'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { WebComponent, WebComponentHooks } from '../../web-component'
 import { WebComponentChangeDetectorService } from '../../web-component-change-detector.service'
-import { ChemInputComponentDefinition, type ChemInputState } from './chem-input'
-import { ChemPart, equationParts, formulaParts, validateEquation, validateFormula } from './chem-input.utils'
+import { chemistryInputComponentDefinition, type chemistryInputState } from './chemistry-input'
+import { ChemPart, equationParts, formulaParts, validateEquation, validateFormula } from './chemistry-input.utils'
 
 /** Delay before the message under the field follows the typing, so that it does not flicker at each key. */
 export const VALIDATION_DELAY = 200
@@ -44,24 +44,24 @@ const EQUATION_HELPERS: Helper[] = [
 ]
 
 @Component({
-  selector: 'wc-chem-input',
-  templateUrl: 'chem-input.component.html',
-  styleUrls: ['chem-input.component.scss'],
+  selector: 'wc-chemistry-input',
+  templateUrl: 'chemistry-input.component.html',
+  styleUrls: ['chemistry-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BaseModule, CssPipeModule],
 })
-@WebComponent(ChemInputComponentDefinition)
-export class ChemInputComponent implements OnDestroy, WebComponentHooks<ChemInputState> {
+@WebComponent(chemistryInputComponentDefinition)
+export class chemistryInputComponent implements OnDestroy, WebComponentHooks<chemistryInputState> {
   readonly injector = inject(Injector)
   private readonly changeDetector = inject(WebComponentChangeDetectorService)
   private readonly cdr = inject(ChangeDetectorRef)
 
-  @Input() state!: ChemInputState
-  @Output() stateChange = new EventEmitter<ChemInputState>()
+  @Input() state!: chemistryInputState
+  @Output() stateChange = new EventEmitter<chemistryInputState>()
 
-  @ViewChild('field', { static: true }) field!: ElementRef<HTMLInputElement>
+  @ViewChild('field', { static: false }) field!: ElementRef<HTMLInputElement>
 
-  protected readonly messageId = `wc-chem-input-message-${nextId++}`
+  protected readonly messageId = `chemistry-input-message-${nextId++}`
   protected text = ''
   protected parts: ChemPart[] = []
   protected message = ''

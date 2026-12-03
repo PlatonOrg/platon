@@ -3,7 +3,7 @@ sandbox = "python"
 
 title = "Formule de l'ion sulfate"
 
-formule = :wc-chem-input
+formule = :wc-chemistry-input
 formule.placeholder = "par exemple NO3^-"
 
 statement ==

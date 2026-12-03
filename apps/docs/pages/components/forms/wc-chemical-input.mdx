@@ -1,5 +1,5 @@
 ---
-title: ChemInput
+title: chemistryInput
 description: Champ de saisie d'une formule ou d'une équation chimique en texte brut (H2O, SO4^2-, CH4 + 2O2 -> CO2 + 2H2O). Affiche un aperçu avec indices et charges et signale une saisie mal formée pendant la frappe, sans bloquer l'envoi, la correction reste celle du grader.
 ---
 
@@ -7,15 +7,15 @@ import { Callout, Tabs, Tab } from 'nextra/components'
 import { ComponentProperties, Playground } from '../../../components'
 import { useAbsoluteUrl } from '../../../hooks'
 
-# ChemInput
+# chemistryInput
 
-`wc-chem-input`
+`wc-chemistry-input`
 
 Champ de saisie d'une formule ou d'une équation chimique en texte brut (H2O, SO4^2-, CH4 + 2O2 -> CO2 + 2H2O). Affiche un aperçu avec indices et charges et signale une saisie mal formée pendant la frappe, sans bloquer l'envoi, la correction reste celle du grader.
 
 ## Documentation
 
-Le composant ChemInput permet à l'élève de saisir une formule ou une équation chimique en texte brut, au clavier. Pendant la frappe, il affiche un aperçu avec les indices et les charges, et indique si l'écriture est bien formée.
+Le composant chemistryInput permet à l'élève de saisir une formule ou une équation chimique en texte brut, au clavier. Pendant la frappe, il affiche un aperçu avec les indices et les charges, et indique si l'écriture est bien formée.
 
 ### Une aide, pas une correction
 
@@ -52,8 +52,8 @@ Le correcteur reçoit le texte saisi dans `value`, sans transformation. Pour com
 
 ### Personnalisation du style
 Deux propriétés permettent de personnaliser l'apparence du composant :
-- css : applique le style CSS à la zone de saisie du composant.
-- previewCss : applique des styles CSS à la zone d'aperçu de la formule ou de l'équation.
+- `css` : applique le style CSS à la zone de saisie du composant.
+- `previewCss` : applique des styles CSS à la zone d'aperçu de la formule ou de l'équation.
 
 
 ## Exemple interactif
@@ -63,16 +63,16 @@ Deux propriétés permettent de personnaliser l'apparence du composant :
   items={[
     {
       name: 'Visualisation',
-      url: 'playground/components/wc-chem-input',
+      url: 'playground/components/wc-chemistry-input',
     },
     ...[
   {
     "name": "Exemple: Formule d’un ion",
-    "url": "/playground/exercises/chem-input/ion.ple"
+    "url": "/playground/exercises/chemistry-input/ion.ple"
   },
   {
     "name": "Exemple: Équilibrer une équation",
-    "url": "/playground/exercises/chem-input/equation.ple"
+    "url": "/playground/exercises/chemistry-input/equation.ple"
   }
 ]
   ]}
@@ -85,7 +85,7 @@ Deux propriétés permettent de personnaliser l'apparence du composant :
     <ComponentProperties schema={{
   "$schema": "http://json-schema.org/draft-07/schema",
   "type": "object",
-  "title": "ChemInput",
+  "title": "chemistryInput",
   "properties": {
     "value": {
       "type": "string",
@@ -134,7 +134,7 @@ Deux propriétés permettent de personnaliser l'apparence du composant :
     {
   "$schema": "http://json-schema.org/draft-07/schema",
   "type": "object",
-  "title": "ChemInput",
+  "title": "chemistryInput",
   "properties": {
     "value": {
       "type": "string",

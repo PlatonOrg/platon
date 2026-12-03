@@ -1,6 +1,6 @@
-import { ARROW_RE, TERM_SEP_RE } from './chem-input.regex'
-import { stripState, stripCharge } from './chem-input.parser'
-import { ChemPart } from './chem-input.types'
+import { ARROW_RE, TERM_SEP_RE } from './chemistry-input.regex'
+import { stripState, stripCharge } from './chemistry-input.parser'
+import { ChemPart } from './chemistry-input.types'
 
 /**HTML render with subscript/exponent — slib(chemistry/brut2html ...). */
 export function toHtml(formula: string): string {

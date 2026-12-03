@@ -1,4 +1,4 @@
-import { PARITY_CASES } from './chem-input.parity-cases'
+import { PARITY_CASES } from './chemistry-input.parity-cases'
 import {
   ChemFormulaError,
   ChemPart,
@@ -9,7 +9,7 @@ import {
   toHtml,
   validateEquation,
   validateFormula,
-} from './chem-input.utils'
+} from './chemistry-input.utils'
 
 /** A preview written on one line: `_x` for a subscript, `^x` for a superscript, `[x]` for a state. */
 const show = (parts: ChemPart[]) =>

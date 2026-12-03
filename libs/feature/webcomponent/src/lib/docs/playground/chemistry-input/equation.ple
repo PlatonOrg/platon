@@ -3,7 +3,7 @@ sandbox = "python"
 
 title = "Combustion du méthane"
 
-equation = :wc-chem-input
+equation = :wc-chemistry-input
 equation.mode = "equation"
 equation.value = "CH4 + O2 -> CO2 + H2O"
 

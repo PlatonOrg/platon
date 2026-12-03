@@ -1,7 +1,7 @@
-import { CHEMICAL_ELEMENTS } from './chem-input.elements'
-import { ChemFormulaError } from './chem-input.errors'
-import { parseEquation, parseFormula } from './chem-input.parser'
-import { Validation } from './chem-input.types'
+import { CHEMICAL_ELEMENTS } from './chemistry-input.elements'
+import { ChemFormulaError } from './chemistry-input.errors'
+import { parseEquation, parseFormula } from './chemistry-input.parser'
+import { Validation } from './chemistry-input.types'
 
 /**
  * Validates formula input (a single species), never throwing — for immediate feedback to the student while typing,

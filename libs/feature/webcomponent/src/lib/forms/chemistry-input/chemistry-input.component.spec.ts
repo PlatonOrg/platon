@@ -1,7 +1,9 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
-import { ChemInputState } from './chem-input'
-import { ChemInputComponent, VALIDATION_DELAY } from './chem-input.component'
+import { chemistryInputState } from './chemistry-input'
+import { chemistryInputComponent, VALIDATION_DELAY } from './chemistry-input.component'
+import { CssPipeModule } from '../../shared/pipes/css.pipe'
+import { CommonModule } from '@angular/common'
 
 /** `wc-base` (the state editor of the debug mode) is not useful here and depends on Monaco. */
 @Component({ selector: 'wc-base', template: '' })
@@ -10,16 +12,18 @@ class BaseStubComponent {
   @Output() stateChange = new EventEmitter<unknown>()
 }
 
-describe('ChemInputComponent', () => {
-  let fixture: ComponentFixture<ChemInputComponent>
+describe('chemistryInputComponent', () => {
+  let fixture: ComponentFixture<chemistryInputComponent>
 
-  async function setup(state: Partial<ChemInputState> = {}) {
-    await TestBed.configureTestingModule({ imports: [ChemInputComponent] })
-      .overrideComponent(ChemInputComponent, { set: { imports: [BaseStubComponent] } })
+  async function setup(state: Partial<chemistryInputState> = {}) {
+    await TestBed.configureTestingModule({ imports: [chemistryInputComponent] })
+      .overrideComponent(chemistryInputComponent, {
+        set: { imports: [BaseStubComponent, CssPipeModule, CommonModule] },
+      })
       .compileComponents()
-    fixture = TestBed.createComponent(ChemInputComponent)
+    fixture = TestBed.createComponent(chemistryInputComponent)
     // the setter of the web component only replaces the given properties: the others keep their default
-    fixture.componentInstance.state = state as ChemInputState
+    fixture.componentInstance.state = state as chemistryInputState
     fixture.detectChanges()
     await fixture.whenStable()
   }
@@ -117,7 +121,9 @@ describe('ChemInputComponent', () => {
 
   it('neither edits nor offers the helpers when disabled', async () => {
     await setup({ disabled: true, value: 'H2O' })
-    expect(input().disabled).toBe(true)
+
+    expect(query('input')).toBeNull()
     expect(query('.helpers')).toBeNull()
+    expect(preview().textContent).toContain('H2O')
   })
 })

@@ -1,4 +1,4 @@
-Le composant ChemInput permet à l'élève de saisir une formule ou une équation chimique en texte brut, au clavier. Pendant la frappe, il affiche un aperçu avec les indices et les charges, et indique si l'écriture est bien formée.
+Le composant chemistryInput permet à l'élève de saisir une formule ou une équation chimique en texte brut, au clavier. Pendant la frappe, il affiche un aperçu avec les indices et les charges, et indique si l'écriture est bien formée.
 
 ### Une aide, pas une correction
 

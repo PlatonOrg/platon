@@ -1,4 +1,4 @@
-import { CHEMICAL_ELEMENTS } from './chem-input.elements'
+import { CHEMICAL_ELEMENTS } from './chemistry-input.elements'
 import {
   ARROW_RE,
   BARE_CHARGE_RE,
@@ -8,9 +8,9 @@ import {
   STATE_RE,
   TERM_SEP_RE,
   TOKEN_RE,
-} from './chem-input.regex'
-import { ChemFormulaError } from './chem-input.errors'
-import { ParsedFormula, ParsedEquation } from './chem-input.types'
+} from './chemistry-input.regex'
+import { ChemFormulaError } from './chemistry-input.errors'
+import { ParsedFormula, ParsedEquation } from './chemistry-input.types'
 
 export function stripState(formula: string): [string, string | null] {
   const m = STATE_RE.exec(formula)

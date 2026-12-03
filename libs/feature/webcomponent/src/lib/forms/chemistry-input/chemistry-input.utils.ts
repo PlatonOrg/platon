@@ -9,12 +9,12 @@
  * `clib.py` remains the single source of truth for grading.
  *
  * Compatibility between the two implementations is verified by parity
- * tests (`chem-input.utils.spec.ts`).
+ * tests (`chemistry-input.utils.spec.ts`).
  */
 
-export * from './chemistry/chem-input.types'
-export * from './chemistry/chem-input.errors'
+export * from './chemistry/chemistry-input.types'
+export * from './chemistry/chemistry-input.errors'
 
-export * from './chemistry/chem-input.parser'
-export * from './chemistry/chem-input.validator'
-export * from './chemistry/chem-input.renderer'
+export * from './chemistry/chemistry-input.parser'
+export * from './chemistry/chemistry-input.validator'
+export * from './chemistry/chemistry-input.renderer'
