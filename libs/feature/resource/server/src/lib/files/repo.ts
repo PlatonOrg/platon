@@ -30,6 +30,20 @@ const DEFAULT_BRANCH = 'main'
 
 export const RESOURCES_DIR = Path.join(process.cwd(), 'resources')
 
+/** The folders of `RESOURCES_DIR` that hold the repositories of the resources of each type. */
+export const RESOURCE_DIRS = { CIRCLE: 'circles', ACTIVITY: 'activites', EXERCISE: 'exercises' } as const
+
+const CIRCLES_DIR = Path.join(RESOURCES_DIR, RESOURCE_DIRS.CIRCLE)
+
+/** The templates that a new repository starts from, one folder for each resource type. */
+const TEMPLATES_DIR = Path.join(RESOURCES_DIR, 'templates')
+
+/** Where the upload route of the file controller stores the files it receives, and where `Repo.upload` takes them from. */
+export const UPLOADS_DIR = Path.join(RESOURCES_DIR, 'uploads')
+
+/** Where the bundle route of the file controller stores the bundles it receives, and where `Repo` reads them. */
+export const BUNDLES_DIR = Path.join(RESOURCES_DIR, 'bundles')
+
 interface User {
   name: string
   email?: string
@@ -54,6 +68,18 @@ const exists = (path: string): boolean => {
   } catch {
     return false
   }
+}
+
+/** `segments` below `root`, or `undefined` if they lead out of it. */
+const below = (root: string, ...segments: string[]): string | undefined => {
+  const path = Path.resolve(root, ...segments)
+  return isInside(root, path) ? path : undefined
+}
+
+/** The default exercise of a circle, if the circle has one. */
+const circleDefault = (circle?: string): string | undefined => {
+  const path = circle ? below(CIRCLES_DIR, circle, 'default.ple') : undefined
+  return path && fs.existsSync(path) ? path : undefined
 }
 
 export class Repo {
@@ -114,23 +140,12 @@ export class Repo {
             Object.entries(options.defaultFiles).map(([path, content]) => instance.touch(path, content))
           )
         } else {
-          let src = undefined
-          const parentCircleDefault = options?.parentCircle
-            ? Path.join(RESOURCES_DIR, 'circles', options?.parentCircle, 'default.ple')
-            : undefined
-          if (parentCircleDefault && fs.existsSync(parentCircleDefault)) {
-            src = parentCircleDefault
-          } else {
-            const userCircleDefault = options?.userCircle
-              ? Path.join(RESOURCES_DIR, 'circles', options?.userCircle, 'default.ple')
-              : undefined
-            src = userCircleDefault && fs.existsSync(userCircleDefault) ? userCircleDefault : undefined
+          const src = circleDefault(options?.parentCircle) ?? circleDefault(options?.userCircle)
+          const template = options?.type ? below(TEMPLATES_DIR, options.type.toLowerCase()) : undefined
+          if (template) {
+            await fs.promises.cp(template, dir, { recursive: true, force: true })
           }
-          await fs.promises.cp(Path.join(RESOURCES_DIR, 'templates', options?.type?.toLowerCase() as string), dir, {
-            recursive: true,
-            force: true,
-          })
-          if (src && options?.type === 'EXERCISE') {
+          if (template && src && options?.type === 'EXERCISE') {
             await fs.promises.cp(src, Path.join(dir, EXERCISE_MAIN_FILE), { force: true })
           }
         }
@@ -191,7 +206,7 @@ export class Repo {
   async touch(path: string, content?: string): Promise<void> {
     const abspath = this.abspath(path)
     if (path === EXERCISE_CONFIG_FILE && !content) {
-      await fs.promises.cp(Path.join(RESOURCES_DIR, 'templates', 'exercise-optional', EXERCISE_CONFIG_FILE), abspath)
+      await fs.promises.cp(Path.join(TEMPLATES_DIR, 'exercise-optional', EXERCISE_CONFIG_FILE), abspath)
     } else {
       await fs.promises.writeFile(abspath, content || '')
     }
@@ -417,12 +432,24 @@ export class Repo {
     return zip.getEntries().map((entry) => entry.entryName)
   }
 
+  /**
+   * Moves the file `src`, which the upload route stored in the uploads folder, to `dst`.
+   * @param src Path of the stored file, relative to the working directory or absolute.
+   * @param dst Target path relative to the current directory.
+   * @returns The name of the file in the repository, which differs from `dst` if it already existed.
+   * @throws `PermissionError`: If `src` is not a file of the uploads folder.
+   */
   async upload(src: string, dst: string): Promise<string> {
+    const uploaded = below(UPLOADS_DIR, Path.resolve(src))
+    if (!uploaded || Path.dirname(uploaded) !== UPLOADS_DIR) {
+      throw new PermissionError(`${src}: is not an uploaded file`)
+    }
+
     const abspath = this.abspath(dst)
     const dirname = Path.dirname(abspath)
     const basename = Path.basename(abspath)
     const pathWithNewName = uniquifyFileName(dirname, basename)
-    await fs.promises.rename(src, pathWithNewName)
+    await fs.promises.rename(uploaded, pathWithNewName)
     await this.commit(`upload ${dst}`)
     const parts = pathWithNewName.split(/[/\\]/)
     const fileName = parts.pop()
@@ -466,15 +493,15 @@ export class Repo {
 
   async mergeBundle(name: string) {
     const client = await this.gitClient(this.repo.dir)
-    await client.pull(['--rebase', Path.join(RESOURCES_DIR, 'bundles', `${name}.git`)])
+    await client.pull(['--rebase', Path.join(BUNDLES_DIR, `${name}.git`)])
   }
 
   async copy(to: Repo) {
     try {
       const client = await this.gitClient(this.root)
-      await client.raw('bundle', 'create', Path.join(RESOURCES_DIR, 'bundles', `${this.resource}.git`), 'HEAD', 'main')
+      await client.raw('bundle', 'create', Path.join(BUNDLES_DIR, `${this.resource}.git`), 'HEAD', 'main')
       await to.mergeBundle(this.resource)
-      await fs.promises.rm(Path.join(RESOURCES_DIR, 'bundles', `${this.resource}.git`))
+      await fs.promises.rm(Path.join(BUNDLES_DIR, `${this.resource}.git`))
     } catch (error) {
       console.error('Failed to merge bundle', error)
       throw error

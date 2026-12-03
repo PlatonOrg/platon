@@ -1,5 +1,7 @@
 import { ConfigService } from '@nestjs/config'
 import { Test } from '@nestjs/testing'
+import { UPLOADS_DIR } from '@platon/feature/resource/server'
+import * as Path from 'path'
 import { StudentSubmissionEntity } from './submission.entity'
 import { SubmissionStorageService } from './storage.service'
 
@@ -55,6 +57,17 @@ describe('SubmissionStorageService', () => {
 
   it('devrait initialiser le répertoire de soumissions à la construction', () => {
     expect(fsExtraMock.ensureDirSync).toHaveBeenCalled()
+  })
+
+  it("devrait ranger les soumissions dans le dossier des envois quand aucun dossier n'est configuré", async () => {
+    configService.get.mockReturnValue(undefined)
+    fsExtraMock.ensureDirSync.mockClear()
+
+    await Test.createTestingModule({
+      providers: [SubmissionStorageService, { provide: ConfigService, useValue: configService }],
+    }).compile()
+
+    expect(fsExtraMock.ensureDirSync).toHaveBeenCalledWith(Path.join(UPLOADS_DIR, 'submissions'))
   })
 
   it("devrait relancer l'erreur si l'initialisation du répertoire échoue", async () => {

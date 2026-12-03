@@ -1,5 +1,6 @@
 export * from './lib/dependency'
 export * from './lib/files/file.service'
+export { RESOURCES_DIR, RESOURCE_DIRS, UPLOADS_DIR } from './lib/files/repo'
 export * from './lib/metadata'
 export * from './lib/resource.dto'
 export * from './lib/resource.entity'

@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { Command, CommandRunner } from 'nest-commander'
 import * as fs from 'fs'
+import { join } from 'path'
 import { ACTIVITY_MAIN_FILE, ActivityExercise, ActivityExerciseGroup } from '@platon/feature/compiler'
-import { ResourceFileService } from '@platon/feature/resource/server'
+import { RESOURCES_DIR, RESOURCE_DIRS, ResourceFileService } from '@platon/feature/resource/server'
 import { FileNotFoundError, PermissionError } from '@platon/shared/server'
 import { NotFoundResponse } from '@platon/core/common'
 import { DataSource, EntityManager } from 'typeorm'
@@ -22,7 +23,7 @@ export class SyncActivities extends CommandRunner {
   }
 
   public async run(): Promise<void> {
-    const path = './resources/activites'
+    const path = join(RESOURCES_DIR, RESOURCE_DIRS.ACTIVITY)
     try {
       let dirs = fs.readdirSync(path)
       dirs = dirs.filter((dir) => !dir.startsWith('.'))

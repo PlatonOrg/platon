@@ -552,6 +552,40 @@ already been destroyed` dans la console.
 - **Où** : `libs/feature/resource/server/src/lib/files/repo.ts`
 - **Piste** : attendre `isDirectory` et `exists`.
 
+### B52. Le builder juge une ressource « jamais enregistrée » d'après deux dates égales
+
+- [ ] Corrigé
+- **Symptôme** : quitter le builder d'un exercice dont `createdAt` égale `updatedAt` supprime la
+  ressource, sans confirmation. C'est voulu juste après la création depuis un modèle. Une copie
+  faite par « Dupliquer » est dans le même état, car la duplication fixe les deux dates à
+  l'instant présent : si on ouvre son builder par l'adresse `/builder/<id>` et qu'on le quitte
+  sans rien changer, la copie, qui contient pourtant tout l'exercice, est supprimée. L'original
+  n'est pas touché.
+- **Cause** : « jamais enregistrée » est déduit d'une égalité de dates à la milliseconde, pas d'un
+  état explicite. La duplication appelle `new Date()` deux fois : les deux dates peuvent différer
+  d'une milliseconde, et deux copies ne se comportent alors pas de la même façon.
+- **Où** : `canDeactivate` dans `apps/web/src/app/pages/builder/builder.page.ts` ;
+  `duplicateResource` dans `libs/feature/resource/server/src/lib/resource.controller.ts`
+- **Exposition** : faible. L'application n'ouvre le builder qu'une fois, juste après la création
+  d'un exercice depuis un modèle (`create.page.ts`) ; « Dupliquer » mène à la page de la
+  ressource. Il faut ouvrir l'adresse du builder à la main.
+- **Piste** :
+  1. Sans migration : faire porter l'état par la navigation. `create.page.ts` ouvre le builder
+     avec un indicateur explicite (par exemple `queryParams: { nouveau: 1 }`), et le builder ne
+     supprime à la sortie que s'il a été ouvert ainsi et que rien n'a été enregistré. Il ne lit
+     plus les dates : un exercice ouvert par son adresse, copie comprise, n'est jamais supprimé
+     tout seul.
+  2. Si l'abandon doit aussi être nettoyé quand l'onglet se ferme : une colonne explicite sur la
+     ressource (par exemple `abandonnable`), posée à la création depuis un modèle et retirée au
+     premier enregistrement, avec une migration générée (`bin/migration/generate.sh`) et un
+     nettoyage côté serveur des brouillons restés intacts.
+  3. Dans tous les cas, `duplicateResource` prend une seule date pour les deux champs.
+- **Tests à écrire d'abord** : dans `builder.page.spec.ts`, un builder ouvert sans l'indicateur
+  ne supprime rien à la sortie, même avec deux dates égales ; ouvert avec l'indicateur et sans
+  enregistrement, il supprime ; après un enregistrement, il ne supprime pas.
+- **À valider avec** : l'auteur des deux comportements, voulus chacun de leur côté (commits
+  `ed5cbbd3` pour la suppression à la sortie, `8fa199c7` pour les dates de la copie).
+
 ## Code mort
 
 - [ ] Pages `informations` et `demo` des paramètres de cours, jamais routées
