@@ -1,20 +1,15 @@
 import { Test } from '@nestjs/testing'
-import { ForbiddenResponse, NotFoundResponse } from '@platon/core/common'
 import { IRequest } from '@platon/core/server'
-import { Optional } from 'typescript-optional'
 import { ActivityEntity } from '../activity/activity.entity'
-import { ActivityService } from '../activity/activity.service'
-import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityMemberController } from './activity-member.controller'
-import { ActivityMemberEntity } from './activity-member.entity'
 import { ActivityMemberService } from './activity-member.service'
 import { ActivityMemberView, CourseMemberRoles } from '@platon/feature/course/common'
+import { CoursePermissionsService } from '../permissions/permissions.service'
 
 describe('ActivityMemberController', () => {
   let controller: ActivityMemberController
-  let activityService: jest.Mocked<Pick<ActivityService, 'withActivity'>>
   let memberService: jest.Mocked<Pick<ActivityMemberService, 'search' | 'findById'>>
-  let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'hasWritePermission'>>
+  let coursePermissionsService: jest.Mocked<Pick<CoursePermissionsService, 'ensureActivityWritePermission'>>
   const req = { user: { id: 'teacher-1' } } as IRequest
 
   const withActivityMock = (activity: Partial<ActivityEntity> | null) =>
@@ -23,16 +18,14 @@ describe('ActivityMemberController', () => {
     })
 
   beforeEach(async () => {
-    activityService = { withActivity: jest.fn() }
     memberService = { search: jest.fn(), findById: jest.fn() }
-    courseMemberService = { hasWritePermission: jest.fn() }
+    coursePermissionsService = { ensureActivityWritePermission: jest.fn() }
 
     const module = await Test.createTestingModule({
       providers: [
         ActivityMemberController,
-        { provide: ActivityService, useValue: activityService },
         { provide: ActivityMemberService, useValue: memberService },
-        { provide: CourseMemberService, useValue: courseMemberService },
+        { provide: CoursePermissionsService, useValue: coursePermissionsService },
       ],
     }).compile()
 
@@ -55,7 +48,7 @@ describe('ActivityMemberController', () => {
       ] as ActivityMemberView[]
 
       memberService.search.mockResolvedValue([members, 1])
-      const result = await controller.search('activity-1')
+      const result = await controller.search(req, 'activity-1')
       expect(memberService.search).toHaveBeenCalledWith('activity-1')
       expect(result.total).toBe(1)
       expect(result.resources).toHaveLength(1)
@@ -69,7 +62,7 @@ describe('ActivityMemberController', () => {
 
     it('devrait retourner une liste vide', async () => {
       memberService.search.mockResolvedValue([[], 0])
-      const result = await controller.search('activity-1')
+      const result = await controller.search(req, 'activity-1')
       expect(result.total).toBe(0)
       expect(result.resources).toEqual([])
     })
