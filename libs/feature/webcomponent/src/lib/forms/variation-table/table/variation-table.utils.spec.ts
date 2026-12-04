@@ -1,24 +1,21 @@
+import { pointLevel, arrowGeometry } from './variation-table.geometry'
+import { normalizeRows, isNormalized } from './variation-table.normalization'
 import {
-  arrowGeometry,
+  canToggleColumn,
+  isColumnSplit,
   canInsert,
   canRemove,
-  emptyCells,
-  insertPoint,
-  isColumnSplit,
-  isNormalized,
-  canToggleColumn,
-  isLocked,
-  nextArrow,
-  nextMark,
   nextSign,
-  normalizeRows,
-  pointLevel,
-  removePoint,
-  setPointText,
-  TableauRow,
+  nextMark,
+  nextArrow,
   toggleColumnSplit,
+  setPointText,
+  insertPoint,
+  removePoint,
   toggleSplit,
-} from './variation-table.utils'
+} from './variation-table.operations'
+import { TableauRow } from './variation-table.types'
+import { emptyCells, isLocked } from './variation-table.utils'
 
 /** f(x) = x³ - 3x : x = -∞, -1, 1, +∞. */
 const cubic = (): TableauRow[] =>

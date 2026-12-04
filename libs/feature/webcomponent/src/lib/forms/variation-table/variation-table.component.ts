@@ -14,29 +14,23 @@ import { WebComponent, WebComponentHooks } from '../../web-component'
 import { WebComponentChangeDetectorService } from '../../web-component-change-detector.service'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { VariationTableComponentDefinition, type VariationTableState } from './variation-table'
+import { pointLevel, arrowGeometry } from './table/variation-table.geometry'
+import { normalizeRows, isNormalized } from './table/variation-table.normalization'
 import {
-  TableauArrow,
-  TableauRow,
-  arrowGeometry,
+  canToggleColumn,
+  isColumnSplit,
   canInsert,
   canRemove,
-  canToggleColumn,
-  describeCell,
-  insertPoint,
-  isColumnSplit,
-  isLocked,
-  isNormalized,
-  isSplit,
-  nextArrow,
-  nextMark,
   nextSign,
-  normalizeRows,
-  pointLevel,
-  pointText,
-  removePoint,
-  setPointText,
+  nextMark,
+  nextArrow,
   toggleColumnSplit,
-} from './variation-table.utils'
+  setPointText,
+  insertPoint,
+  removePoint,
+} from './table/variation-table.operations'
+import { TableauRow, TableauArrow } from './table/variation-table.types'
+import { isSplit, pointText, isLocked, describeCell } from './table/variation-table.utils'
 
 let instances = 0
 
@@ -88,7 +82,9 @@ export class VariationTableComponent implements OnInit, WebComponentHooks<Variat
   /** Grille CSS : intitulés, puis alternance valeur de x / intervalle. */
   protected columns(): string {
     const n = this.rows()[0].points.length
-    return `minmax(3.5em, max-content) repeat(${n - 1}, minmax(3.2em, max-content) minmax(4.5em, 1fr)) minmax(3.2em, max-content)`
+    return `minmax(3.5em, max-content) repeat(${
+      n - 1
+    }, minmax(3.2em, max-content) minmax(4.5em, 1fr)) minmax(3.2em, max-content)`
   }
 
   protected readonly(row: TableauRow, kind: 'p' | 'i', index: number): boolean {
@@ -139,7 +135,12 @@ export class VariationTableComponent implements OnInit, WebComponentHooks<Variat
   }
 
   protected cycleMark(r: number, index: number): void {
-    this.edit(r, 'p', index, (row) => (row.points[index] = nextMark(pointText(row.points[index]), this.state.forbidden)))
+    this.edit(
+      r,
+      'p',
+      index,
+      (row) => (row.points[index] = nextMark(pointText(row.points[index]), this.state.forbidden))
+    )
   }
 
   protected cycleArrow(r: number, index: number): void {

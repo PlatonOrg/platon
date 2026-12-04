@@ -1,7 +1,5 @@
 import { defineWebComponent, IWebComponent, WebComponentTypes } from '../../web-component'
-import { TableauRow } from './variation-table.utils'
-
-export type { TableauPoint, TableauRow, TableauRowType } from './variation-table.utils'
+import { TableauRow } from './table/variation-table.types'
 
 export interface VariationTableState extends IWebComponent {
   /** Lignes du tableau ; la première est la ligne des valeurs de x. */
@@ -112,7 +110,13 @@ export const VariationTableComponentDefinition = defineWebComponent({
   showcase: {
     resizable: true,
     rows: [
-      { type: 'x', label: 'x', points: ['-\\infty', '-1', '1', '+\\infty'], intervals: ['', '', ''], locked: ['p0', 'p3'] },
+      {
+        type: 'x',
+        label: 'x',
+        points: ['-\\infty', '-1', '1', '+\\infty'],
+        intervals: ['', '', ''],
+        locked: ['p0', 'p3'],
+      },
       { type: 'sign', label: "f'(x)", points: ['', '0', '0', ''], intervals: ['+', '-', '+'] },
       {
         type: 'variation',
