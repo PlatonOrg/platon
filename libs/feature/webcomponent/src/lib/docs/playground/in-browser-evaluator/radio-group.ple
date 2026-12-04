@@ -1,0 +1,34 @@
+sandbox = "node"
+
+title = "Vérifier sans sandbox"
+
+reponse = :wc-radio-group
+reponse.items = ["Mercure", "Vénus", "Mars"]
+
+checker = :wc-in-browser-evaluator
+
+expected = "Mars"
+
+statement ==
+Quelle planète est surnommée la planète rouge ?
+==
+
+form ==
+{{ reponse }}
+{{ checker }}
+==
+
+check ==
+grade = answer.selection === data.expected ? 100 : 0
+==
+
+builder == #!lang=js
+checker.grader = check
+checker.data = { expected }
+==
+
+grader == #!lang=js
+new Function("answer", "answers", "data", check)(reponse, [reponse], { expected })
+feedback.type = grade === 100 ? "success" : "error"
+feedback.content = grade === 100 ? "Bravo !" : "Mauvaise réponse."
+==

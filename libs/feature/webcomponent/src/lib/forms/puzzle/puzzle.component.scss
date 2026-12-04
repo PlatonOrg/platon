@@ -1,0 +1,120 @@
+/* ViewEncapsulation.None : tous les sélecteurs sont préfixés par wc-puzzle */
+wc-puzzle .wc-puzzle {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+wc-puzzle .wc-puzzle-grid {
+  display: grid;
+  box-sizing: border-box;
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--brand-border-color, #ccc);
+  border-radius: 4px;
+  background: var(--brand-border-color, #ccc);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* les lignes ne servent qu'à l'accessibilité : leurs cases se placent directement dans la grille */
+wc-puzzle .wc-puzzle-row {
+  display: contents;
+}
+
+wc-puzzle .wc-puzzle-cell {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+  background-color: var(--brand-background-components, #fff);
+  background-repeat: no-repeat;
+  color: var(--brand-text-primary, #222);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  cursor: grab;
+  outline: none;
+  transition: box-shadow 0.15s;
+}
+
+wc-puzzle .wc-puzzle-grid.text .wc-puzzle-cell {
+  min-height: 64px;
+}
+
+wc-puzzle .wc-puzzle-grid.image .wc-puzzle-cell {
+  padding: 0;
+}
+
+wc-puzzle .wc-puzzle-number {
+  display: none;
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--brand-background-components, #fff);
+  color: var(--brand-text-primary, #222);
+  opacity: 0.85;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+wc-puzzle .wc-puzzle-grid.show-numbers .wc-puzzle-number {
+  display: block;
+}
+
+wc-puzzle .wc-puzzle-cell:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--brand-color-warning, #ed6c02);
+}
+
+wc-puzzle .wc-puzzle-cell.selected {
+  box-shadow: inset 0 0 0 4px var(--brand-color-warning, #ed6c02);
+}
+
+wc-puzzle .wc-puzzle-cell.drop-target {
+  box-shadow: inset 0 0 0 4px var(--brand-color-primary, #1976d2);
+}
+
+wc-puzzle .wc-puzzle-cell.dragging {
+  z-index: 2;
+  pointer-events: none;
+  cursor: grabbing;
+  opacity: 0.85;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+wc-puzzle .wc-puzzle-grid.solved {
+  border-color: var(--brand-color-primary, #1976d2);
+  background: var(--brand-color-primary, #1976d2);
+}
+
+wc-puzzle .wc-puzzle-grid.disabled .wc-puzzle-cell {
+  cursor: default;
+}
+
+wc-puzzle .wc-puzzle-grid.disabled {
+  opacity: 0.7;
+}
+
+wc-puzzle .wc-puzzle-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+wc-puzzle .wc-puzzle-grid.disabled .wc-puzzle-cell:focus-visible {
+  box-shadow: none;
+}

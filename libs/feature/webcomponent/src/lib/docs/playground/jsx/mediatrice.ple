@@ -1,0 +1,48 @@
+sandbox = "python"
+
+figure = :wc-jsx
+figure.attributes = { boundingbox: [-6, 6, 6, -6] }
+
+// Figure : A et B fixes, la droite m passe par deux points P et Q que l'élève déplace
+script ==
+const A = board.create('point', [-2, -1], {name: 'A', fixed: true, color: 'black'});
+const B = board.create('point', [2, 1], {name: 'B', fixed: true, color: 'black'});
+board.create('segment', [A, B], {strokeColor: 'gray', dash: 2});
+const P = board.create('point', [-3, 3], {name: 'P', color: 'red'});
+const Q = board.create('point', [3, 3], {name: 'Q', color: 'red'});
+board.create('line', [P, Q], {name: 'm', strokeColor: 'blue', withLabel: true});
+==
+
+builder ==
+figure["script"] = script
+==
+
+title ==
+Construire une médiatrice
+==
+
+statement ==
+Déplacez les points P et Q pour que la droite m soit la médiatrice du segment [AB].
+==
+
+form ==
+{{ figure }}
+==
+
+grader ==
+grade, feedback = 0, {"type": "error", "content": "La droite m n'est pas la médiatrice de [AB]."}
+m = (figure.get("objects") or {}).get("m")
+if m and len(m.get("points", [])) == 2:
+    (x1, y1), (x2, y2) = m["points"]
+    A, B = (-2, -1), (2, 1)
+    I = ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)
+    dx, dy = x2 - x1, y2 - y1
+    norme = (dx * dx + dy * dy) ** 0.5
+    if norme > 1e-9:
+        # m perpendiculaire à (AB) et passant par le milieu I (tolérance 0,15)
+        ab = (B[0] - A[0], B[1] - A[1])
+        cos = abs(dx * ab[0] + dy * ab[1]) / (norme * (ab[0] ** 2 + ab[1] ** 2) ** 0.5)
+        dist = abs(dx * (I[1] - y1) - dy * (I[0] - x1)) / norme
+        if cos < 0.03 and dist < 0.15:
+            grade, feedback = 100, {"type": "success", "content": "Bravo !"}
+==

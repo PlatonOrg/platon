@@ -1,0 +1,53 @@
+sandbox = "python"
+
+puzzle = :wc-puzzle
+puzzle.rows = 2
+puzzle.cols = 3
+puzzle.width = 480
+puzzle.pieces = [
+  "Soit n un entier impair.",
+  "Il existe un entier k tel que n = 2k + 1.",
+  "Alors n² = 4k² + 4k + 1.",
+  "Donc n² = 2(2k² + 2k) + 1.",
+  "Or 2k² + 2k est un entier.",
+  "Donc n² est impair."
+]
+
+builder ==
+import random
+random.seed(seed)
+n_morceaux = len(puzzle["pieces"])  # fixé par l'auteur : le grader ne relit pas l'état client
+order = list(range(n_morceaux))
+# mélange reproductible (même graine, même disposition), jamais déjà résolu
+while order == list(range(n_morceaux)):
+    random.shuffle(order)
+puzzle["order"] = order
+==
+
+title ==
+Remettre une démonstration dans l'ordre
+==
+
+statement ==
+Les étapes de la démonstration de « si n est impair, alors n² est impair » ont été mélangées.
+Échangez les cases deux à deux pour les remettre dans l'ordre, **de gauche à droite puis de haut en bas**.
+
+Pour échanger deux cases, faites glisser l'une sur l'autre, ou touchez-les l'une après l'autre.
+==
+
+form ==
+{{ puzzle }}
+==
+
+grader ==
+order = puzzle.get("order")
+if not isinstance(order, list):
+    order = []
+bien_places = sum(1 for i, p in enumerate(order[:n_morceaux]) if p == i)
+if order == list(range(n_morceaux)):
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo, la démonstration est dans le bon ordre !"}
+else:
+    grade = 0
+    feedback = {"type": "error", "content": "Ce n'est pas encore le bon ordre : %d étape(s) sur %d sont à leur place." % (bien_places, n_morceaux)}
+==

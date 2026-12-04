@@ -1,0 +1,183 @@
+---
+title: Clock
+description: Horloge à aiguilles que l'apprenant règle en déplaçant les aiguilles des heures et des minutes, à la souris, au doigt ou au clavier. Idéale pour apprendre à lire l'heure, convertir une heure écrite en position des aiguilles, ou calculer des durées.
+---
+
+import { Callout, Tabs, Tab } from 'nextra/components'
+import { ComponentProperties, Playground } from '../../../components'
+import { useAbsoluteUrl } from '../../../hooks'
+
+# Clock
+
+`wc-clock`
+
+Horloge à aiguilles que l'apprenant règle en déplaçant les aiguilles des heures et des minutes, à la souris, au doigt ou au clavier. Idéale pour apprendre à lire l'heure, convertir une heure écrite en position des aiguilles, ou calculer des durées.
+
+## Documentation
+
+Ce composant affiche une horloge à aiguilles. L'apprenant la règle en déplaçant les aiguilles, ou on l'utilise simplement pour afficher une heure.
+
+### Régler l'horloge
+
+En mode `set` (par défaut), l'apprenant peut :
+
+- **faire glisser une aiguille** à la souris ou au doigt ;
+- **cliquer ou toucher le cadran** : près du centre, l'aiguille des heures vient à cet endroit, et plus loin du centre, celle des minutes ;
+- **utiliser le clavier** sur une aiguille (touche Tab pour la sélectionner) :
+  - les flèches avancent ou reculent d'un pas (minutes) ou d'une heure ;
+  - Page précédente / Page suivante avancent ou reculent de 15 minutes, ou de 3 heures ;
+  - Début remet l'aiguille sur 12.
+
+L'aiguille des minutes avance par pas de `step` minutes (1, 5, 15...).
+
+Avec `linked: true` (par défaut), les aiguilles se comportent comme sur une vraie horloge :
+
+- l'aiguille des heures avance avec les minutes ;
+- quand l'aiguille des minutes franchit le 12, l'heure change.
+
+### Lire l'état
+
+L'heure réglée est dans `hours` (de 0 à 11) et `minutes` (de 0 à 59). Une horloge à aiguilles ne distingue pas 3 h de 15 h : le grader compare donc les heures **modulo 12**.
+
+```python
+# grader (sandbox python)
+ok = horloge["hours"] == heure % 12 and horloge["minutes"] == minute
+```
+
+Pour afficher une heure à lire sans qu'elle soit modifiable, utilisez `mode: 'read'` : l'apprenant répond alors avec un autre composant, par exemple `wc-input-box`.
+
+### Applications pédagogiques
+
+- Placer les aiguilles pour une heure écrite en chiffres ou en lettres (« neuf heures moins le quart »).
+- Lire l'heure sur une horloge affichée.
+- Calculer une durée ou l'heure d'arrivée, puis la montrer sur l'horloge.
+
+
+## Exemple interactif
+
+<Playground
+  width='100%'
+  items={[
+    {
+      name: 'Visualisation',
+      url: 'playground/components/wc-clock',
+    },
+    ...[
+  {
+    "name": "Exemple: Régler l’horloge",
+    "url": "/playground/exercises/clock/regler.ple"
+  }
+]
+  ]}
+/>
+
+## API
+
+<Tabs items={['Graphique', 'JSON']}>
+  <Tab>
+    <ComponentProperties schema={{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "properties": {
+    "hours": {
+      "type": "number",
+      "default": 0,
+      "description": "L'heure indiquée par l'horloge, de 0 à 11 (une horloge à aiguilles ne distingue pas 3 h de 15 h)."
+    },
+    "minutes": {
+      "type": "number",
+      "default": 0,
+      "description": "Les minutes indiquées par l'horloge, de 0 à 59."
+    },
+    "mode": {
+      "type": "string",
+      "default": "set",
+      "enum": [
+        "set",
+        "read"
+      ],
+      "description": "set : l'apprenant règle les aiguilles. read : l'horloge affiche l'heure sans pouvoir être modifiée."
+    },
+    "step": {
+      "type": "number",
+      "default": 1,
+      "description": "Le pas de l'aiguille des minutes (1, 5, 15...), ramené à un diviseur de 60."
+    },
+    "linked": {
+      "type": "boolean",
+      "default": true,
+      "description": "Aiguilles liées comme sur une vraie horloge : l'aiguille des heures avance avec les minutes, et un tour de l'aiguille des minutes change l'heure."
+    },
+    "showNumbers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher les nombres de 1 à 12 sur le cadran."
+    },
+    "size": {
+      "type": "number",
+      "default": 240,
+      "description": "Le diamètre de l'horloge en pixels."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Une valeur indiquant si l'horloge est désactivée."
+    }
+  }
+}} />
+  </Tab>
+  <Tab>
+    ```json
+    {
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "properties": {
+    "hours": {
+      "type": "number",
+      "default": 0,
+      "description": "L'heure indiquée par l'horloge, de 0 à 11 (une horloge à aiguilles ne distingue pas 3 h de 15 h)."
+    },
+    "minutes": {
+      "type": "number",
+      "default": 0,
+      "description": "Les minutes indiquées par l'horloge, de 0 à 59."
+    },
+    "mode": {
+      "type": "string",
+      "default": "set",
+      "enum": [
+        "set",
+        "read"
+      ],
+      "description": "set : l'apprenant règle les aiguilles. read : l'horloge affiche l'heure sans pouvoir être modifiée."
+    },
+    "step": {
+      "type": "number",
+      "default": 1,
+      "description": "Le pas de l'aiguille des minutes (1, 5, 15...), ramené à un diviseur de 60."
+    },
+    "linked": {
+      "type": "boolean",
+      "default": true,
+      "description": "Aiguilles liées comme sur une vraie horloge : l'aiguille des heures avance avec les minutes, et un tour de l'aiguille des minutes change l'heure."
+    },
+    "showNumbers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher les nombres de 1 à 12 sur le cadran."
+    },
+    "size": {
+      "type": "number",
+      "default": 240,
+      "description": "Le diamètre de l'horloge en pixels."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Une valeur indiquant si l'horloge est désactivée."
+    }
+  }
+}
+    ```
+  </Tab>
+</Tabs>

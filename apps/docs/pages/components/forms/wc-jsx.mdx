@@ -94,6 +94,27 @@ Une fonctionnalité essentielle pour l'évaluation est la propriété `points`, 
 
 Cette propriété est particulièrement utile dans votre script d'évaluation (grader) pour vérifier si l'apprenant a correctement positionné les éléments de la figure.
 
+### Objets tracés
+
+La propriété `objects` décrit les autres objets **nommés** (option `name`) de la figure, hors axes et côtés de polygones : segments, droites, flèches, cercles, polygones, courbes, curseurs et angles. Elle est en lecture seule et recalculée à chaque modification :
+
+```typescript
+{
+  "d":  { "type": "line", "points": [[0, 0], [1, 2]], "extent": "line" },  // droite passant par deux points
+  "s":  { "type": "segment", "points": [[0, 0], [3, 1]], "extent": "segment" },
+  "c":  { "type": "circle", "points": [[1, 1]], "radius": 2 },             // centre et rayon
+  "P":  { "type": "polygon", "points": [[0, 0], [2, 0], [1, 1]] },          // sommets
+  "f":  { "type": "curve", "points": [[-2, 4], ...] },                     // graphe ou courbe : au plus 50 points échantillonnés
+  "k":  { "type": "slider", "value": 1.5 }
+}
+```
+
+Donnez un nom explicite et unique aux objets que le grader doit lire. JSXGraph nomme aussi automatiquement certains objets sans nom (`a`, `b`…) : en cas de doublon, c'est le dernier objet créé qui figure dans `objects`. Pour un angle, `value` est en radians ; pour un secteur, c'est la longueur de l'arc. Les arcs, coniques et ellipses ne sont pas décrits.
+
+`extent` indique si une droite est prolongée des deux côtés (`line`), d'un seul (`ray`) ou d'aucun (`segment`). On peut ainsi corriger une construction faite par l'élève : par exemple, un script qui crée un segment entre deux points déplaçables, puis un grader qui vérifie dans `objects` que ce segment est bien la médiatrice demandée.
+
+Comme `points`, `objects` est envoyé par le navigateur : le grader doit recalculer ce qu'il attend et ne pas se fier à d'autres propriétés modifiables par l'élève.
+
 ### Applications pédagogiques
 
 Le composant JSX est parfaitement adapté pour:
@@ -117,6 +138,10 @@ Le composant JSX est parfaitement adapté pour:
   {
     "name": "Exemple: Milieu d'un segment",
     "url": "/playground/exercises/jsx/midpoint.ple"
+  },
+  {
+    "name": "Exemple: Construire une médiatrice",
+    "url": "/playground/exercises/jsx/mediatrice.ple"
   }
 ]
   ]}
@@ -139,6 +164,12 @@ Le composant JSX est parfaitement adapté pour:
       "type": "object",
       "default": {},
       "description": "Les points présents sur l'instance de JSX."
+    },
+    "objects": {
+      "type": "object",
+      "default": {},
+      "readOnly": true,
+      "description": "Les objets nommés de la figure autres que les points (segments, droites, cercles, polygones, courbes, curseurs), mis à jour à chaque modification. En lecture seule."
     },
     "disabled": {
       "type": "boolean",
@@ -168,6 +199,12 @@ Le composant JSX est parfaitement adapté pour:
       "type": "object",
       "default": {},
       "description": "Les points présents sur l'instance de JSX."
+    },
+    "objects": {
+      "type": "object",
+      "default": {},
+      "readOnly": true,
+      "description": "Les objets nommés de la figure autres que les points (segments, droites, cercles, polygones, courbes, curseurs), mis à jour à chaque modification. En lecture seule."
     },
     "disabled": {
       "type": "boolean",

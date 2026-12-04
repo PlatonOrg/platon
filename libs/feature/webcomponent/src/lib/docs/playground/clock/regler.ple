@@ -1,0 +1,32 @@
+sandbox = "python"
+
+horloge = :wc-clock
+horloge.step = 5
+
+builder ==
+import random
+random.seed(seed)
+heure = random.randint(1, 12)
+minute = random.choice([0, 15, 30, 45, 5, 20, 40, 50])
+if heure == 12 and minute == 0:
+    minute = 30  # l'horloge démarre à 12 h 00 : pas d'exercice déjà résolu
+texte = "%d h %02d" % (heure, minute)
+==
+
+title ==
+Régler l'horloge
+==
+
+statement ==
+Placez les aiguilles pour que l'horloge indique **{{ texte }}**.
+==
+
+form ==
+{{ horloge }}
+==
+
+grader ==
+ok = horloge["hours"] == heure % 12 and horloge["minutes"] == minute
+grade = 100 if ok else 0
+feedback = {"type": "success" if ok else "error", "content": "Bravo !" if ok else "Ce n'est pas la bonne heure."}
+==

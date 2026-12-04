@@ -13,7 +13,8 @@
   border: 2px solid transparent;
   border-radius: 7px;
   margin: 8px;
-  transition: border-color var(--brand-motion-base) var(--brand-motion-ease),
+  transition:
+    border-color var(--brand-motion-base) var(--brand-motion-ease),
     background-color var(--brand-motion-base) var(--brand-motion-ease),
     box-shadow var(--brand-motion-base) var(--brand-motion-ease);
 
@@ -44,6 +45,37 @@
 
   nge-markdown {
     pointer-events: none;
+  }
+
+  &.multiple {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 8em;
+    min-height: 3em;
+    justify-content: flex-start;
+    align-content: flex-start;
+  }
+
+  .dnd-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    cursor: move;
+    background-color: var(--brand-color-primary-soft, rgba(25, 118, 210, 0.12));
+    border: 1px solid var(--brand-border-color-light, rgba(0, 0, 0, 0.12));
+  }
+
+  .btn-remove {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 1.1em;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
   }
 }
 

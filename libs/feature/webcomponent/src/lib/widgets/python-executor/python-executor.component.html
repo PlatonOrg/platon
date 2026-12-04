@@ -1,0 +1,32 @@
+<section>
+  <header>
+    <button mat-stroked-button [disabled]="state.disabled || status !== 'idle'" (click)="run()">
+      <mat-icon>play_arrow</mat-icon>
+      Tester mon code
+    </button>
+    @if (status !== 'idle') {
+    <button mat-button (click)="stop()">
+      <mat-icon>stop</mat-icon>
+      Arrêter
+    </button>
+    <span class="status">{{ status === 'loading' ? 'Chargement de Python...' : 'Exécution...' }}</span>
+    }
+  </header>
+
+  <label>
+    Entrées pour <code>input()</code>, une par ligne
+    <textarea rows="2" translate="no" [disabled]="state.disabled" [(ngModel)]="state.stdin"></textarea>
+  </label>
+
+  @if (hasRun) {
+  <pre
+    translate="no"
+    [class.empty]="
+      !output && !error
+    ">{{ output }}@if (error) {<span class="error">{{ error }}</span>}@if (!output && !error && status === 'idle') {Le programme n'a rien affiché.}</pre>
+  @if (truncated) {
+  <p class="status">La sortie est trop longue : seul le début est affiché.</p>
+  } }
+  <p class="status">Ce test n'envoie pas votre réponse et n'a aucun effet sur votre note.</p>
+</section>
+<wc-base [(state)]="state"></wc-base>

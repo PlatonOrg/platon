@@ -1,0 +1,15 @@
+<section>
+  <button mat-stroked-button [disabled]="state.disabled || running" (click)="evaluate()">
+    <mat-icon>rule</mat-icon>
+    Vérifier ma réponse
+  </button>
+  @for (feedback of feedbacks; track $index) {
+  <nz-alert nzShowIcon [nzType]="feedback.type" [nzMessage]="content">
+    <ng-template #content>
+      <nge-markdown [data]="feedback.content" />
+    </ng-template>
+  </nz-alert>
+  }
+  <p>Cette vérification est indicative : elle n'est pas enregistrée. Seul le bouton « Valider » compte pour la note.</p>
+</section>
+<wc-base [(state)]="state"></wc-base>

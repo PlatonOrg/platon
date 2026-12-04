@@ -63,6 +63,21 @@ Pour vider une zone de dépôt, deux méthodes sont possibles:
 - Glissez son contenu vers l'élément déplaçable d'origine
 - Cliquez sur le bouton de suppression qui apparaît dans la zone
 
+### Zones multiples (classement)
+
+Avec `multiple: true`, une zone de dépôt reçoit **plusieurs** éléments. Chaque contenu déposé est ajouté à la liste `items` (sans doublon), et `content` n'est pas utilisé.
+
+- Chaque élément déposé s'affiche comme une étiquette. On peut le glisser vers une autre zone, ou le ramener sur un élément déplaçable pour le retirer.
+- Le bouton × d'une étiquette la retire de la zone.
+- `maxItems` limite le nombre d'éléments (0 pour ne pas limiter).
+
+Le grader lit `items`. Sur écran tactile, les étiquettes ne se déplacent pas d'une zone à l'autre : on les retire avec ×, puis on glisse à nouveau l'élément d'origine.
+
+```python
+# grader (sandbox python) : comparer des ensembles, l'ordre de dépôt ne compte pas
+ok = set(x for x in (mammiferes.get('items') or []) if isinstance(x, str)) == {'Le chat', 'Le cochon'}
+```
+
 ### Applications pédagogiques
 
 Ce composant est idéal pour créer des exercices comme:

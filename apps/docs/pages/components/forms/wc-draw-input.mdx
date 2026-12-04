@@ -1,0 +1,321 @@
+---
+title: DrawInput
+description: Zone de dessin repérée où l'apprenant trace des points, segments, droites, demi-droites, vecteurs, cercles et polygones, à la souris, au doigt ou au clavier. Idéale pour placer des points dans un repère, tracer une droite d'équation donnée, construire une figure ou compléter un graphique.
+---
+
+import { Callout, Tabs, Tab } from 'nextra/components'
+import { ComponentProperties, Playground } from '../../../components'
+import { useAbsoluteUrl } from '../../../hooks'
+
+# DrawInput
+
+`wc-draw-input`
+
+Zone de dessin repérée où l'apprenant trace des points, segments, droites, demi-droites, vecteurs, cercles et polygones, à la souris, au doigt ou au clavier. Idéale pour placer des points dans un repère, tracer une droite d'équation donnée, construire une figure ou compléter un graphique.
+
+## Documentation
+
+Ce composant offre une zone de dessin munie d'un repère. L'apprenant y trace des objets géométriques : points, segments, droites, demi-droites, vecteurs, cercles, polygones et lignes brisées. Il remplace le type `draw` de WIMS (canvasdraw).
+
+### Le repère
+
+- `xmin`, `xmax`, `ymin`, `ymax` délimitent le repère. Avec `height: 0`, la hauteur est calculée pour garder la même échelle sur les deux axes.
+- `grid` donne le pas du quadrillage et des graduations, et `axes` affiche les axes.
+- `snap` aimante les points : avec `snap: 1`, l'apprenant ne place que des points à coordonnées entières. Avec `snap: 0`, les points sont libres.
+- `background` affiche une image étirée sur le repère : une figure à compléter, une carte, un graphique à prolonger…
+- `fixedObjects` affiche une figure de départ que l'apprenant ne peut pas modifier.
+
+### Les outils
+
+`tools` liste les outils proposés : `point`, `segment`, `line` (droite), `ray` (demi-droite), `arrow` (vecteur), `circle` (centre puis un point du cercle), `polygon` et `polyline` (ligne brisée). Les boutons d'outil n'apparaissent que s'il y a plusieurs outils. La barre propose toujours **Annuler**, **Gomme** (toucher un objet pour le supprimer) et **Tout effacer**.
+
+- Un point se place d'un clic ou d'un toucher.
+- Un segment, une droite, une demi-droite, un vecteur ou un cercle demandent deux points.
+- Pour un polygone, on place les sommets, puis on reclique sur le premier sommet ou on appuie sur **Terminer**.
+- Pour une ligne brisée, on reclique sur le dernier sommet ou on appuie sur **Terminer**.
+
+`maxObjects` limite le nombre d'objets tracés.
+
+### Clavier
+
+La zone de dessin peut recevoir le focus (touche Tab) :
+
+- les flèches déplacent un curseur d'un pas (`snap`, sinon `grid`) ; avec Maj, de cinq pas ;
+- Entrée ou Espace placent un point au curseur ;
+- Échap annule le tracé en cours ;
+- Suppr ou Retour arrière annule le dernier point ou le dernier objet.
+
+Chaque action est annoncée aux lecteurs d'écran.
+
+### Lire l'état dans le grader
+
+`objects` contient la liste des objets tracés, au format `{type, points}`, avec les coordonnées dans le repère. Un cercle a aussi un `radius`. Exemple :
+
+```json
+[
+  { "type": "point", "points": [[1, 3]] },
+  {
+    "type": "line",
+    "points": [
+      [0, -1],
+      [1, 1]
+    ]
+  },
+  {
+    "type": "circle",
+    "points": [
+      [0, 0],
+      [3, 4]
+    ],
+    "radius": 5
+  }
+]
+```
+
+Pour une droite, les deux points ne sont que deux points de passage choisis par l'apprenant. Le grader doit donc vérifier la **droite**, pas les points. Par exemple, pour tester qu'elle est bien `y = 2x - 1` :
+
+```python
+(x1, y1), (x2, y2) = droite["points"]
+ok = abs(y1 - (2 * x1 - 1)) < 0.1 and abs(y2 - (2 * x2 - 1)) < 0.1
+```
+
+Comme pour tout composant, l'état est envoyé par le navigateur : le grader recalcule la réponse attendue et ignore les champs qu'il n'attend pas.
+
+### Applications pédagogiques
+
+- Placer des points de coordonnées données, ou les sommets d'une figure.
+- Tracer la droite d'équation donnée, une tangente, une médiatrice.
+- Construire le symétrique d'une figure (`fixedObjects`), compléter une figure sur une image de fond.
+- Tracer un cercle de centre et de rayon donnés, un vecteur, un polygone.
+
+
+## Exemple interactif
+
+<Playground
+  width='100%'
+  items={[
+    {
+      name: 'Visualisation',
+      url: 'playground/components/wc-draw-input',
+    },
+    ...[
+  {
+    "name": "Exemple: Tracer une droite d’équation donnée",
+    "url": "/playground/exercises/draw-input/droite.ple"
+  }
+]
+  ]}
+/>
+
+## API
+
+<Tabs items={['Graphique', 'JSON']}>
+  <Tab>
+    <ComponentProperties schema={{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "properties": {
+    "xmin": {
+      "type": "number",
+      "default": -10,
+      "description": "Abscisse minimale du repère."
+    },
+    "xmax": {
+      "type": "number",
+      "default": 10,
+      "description": "Abscisse maximale du repère."
+    },
+    "ymin": {
+      "type": "number",
+      "default": -10,
+      "description": "Ordonnée minimale du repère."
+    },
+    "ymax": {
+      "type": "number",
+      "default": 10,
+      "description": "Ordonnée maximale du repère."
+    },
+    "width": {
+      "type": "number",
+      "default": 400,
+      "description": "Largeur de la zone de dessin en pixels."
+    },
+    "height": {
+      "type": "number",
+      "default": 0,
+      "description": "Hauteur en pixels. 0 : calculée pour garder la même échelle sur les deux axes."
+    },
+    "grid": {
+      "type": "number",
+      "default": 1,
+      "description": "Pas du quadrillage dans le repère (0 : pas de quadrillage)."
+    },
+    "snap": {
+      "type": "number",
+      "default": 0,
+      "description": "Pas d'aimantation des points (0 : points libres). Par exemple 1 pour des coordonnées entières."
+    },
+    "axes": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher les axes gradués."
+    },
+    "background": {
+      "type": "string",
+      "default": "",
+      "description": "URL d'une image de fond, étirée sur tout le repère (figure à compléter, carte...)."
+    },
+    "tools": {
+      "type": "array",
+      "default": [
+        "point"
+      ],
+      "items": {
+        "type": "string",
+        "enum": [
+          "point",
+          "segment",
+          "line",
+          "ray",
+          "arrow",
+          "circle",
+          "polygon",
+          "polyline"
+        ]
+      },
+      "description": "Les outils proposés : point, segment, line (droite), ray (demi-droite), arrow (vecteur), circle, polygon, polyline (ligne brisée)."
+    },
+    "tool": {
+      "type": "string",
+      "default": "",
+      "description": "Outil sélectionné (vide : le premier de tools)."
+    },
+    "objects": {
+      "type": "array",
+      "default": [],
+      "description": "Les objets tracés par l'apprenant : {type, points} avec les points dans le repère (radius en plus pour un cercle)."
+    },
+    "fixedObjects": {
+      "type": "array",
+      "default": [],
+      "description": "Objets affichés mais non modifiables (figure de départ), au même format que objects."
+    },
+    "maxObjects": {
+      "type": "number",
+      "default": 0,
+      "description": "Nombre maximal d'objets que l'apprenant peut tracer (0 : pas de limite)."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Désactiver le dessin."
+    }
+  }
+}} />
+  </Tab>
+  <Tab>
+    ```json
+    {
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "properties": {
+    "xmin": {
+      "type": "number",
+      "default": -10,
+      "description": "Abscisse minimale du repère."
+    },
+    "xmax": {
+      "type": "number",
+      "default": 10,
+      "description": "Abscisse maximale du repère."
+    },
+    "ymin": {
+      "type": "number",
+      "default": -10,
+      "description": "Ordonnée minimale du repère."
+    },
+    "ymax": {
+      "type": "number",
+      "default": 10,
+      "description": "Ordonnée maximale du repère."
+    },
+    "width": {
+      "type": "number",
+      "default": 400,
+      "description": "Largeur de la zone de dessin en pixels."
+    },
+    "height": {
+      "type": "number",
+      "default": 0,
+      "description": "Hauteur en pixels. 0 : calculée pour garder la même échelle sur les deux axes."
+    },
+    "grid": {
+      "type": "number",
+      "default": 1,
+      "description": "Pas du quadrillage dans le repère (0 : pas de quadrillage)."
+    },
+    "snap": {
+      "type": "number",
+      "default": 0,
+      "description": "Pas d'aimantation des points (0 : points libres). Par exemple 1 pour des coordonnées entières."
+    },
+    "axes": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher les axes gradués."
+    },
+    "background": {
+      "type": "string",
+      "default": "",
+      "description": "URL d'une image de fond, étirée sur tout le repère (figure à compléter, carte...)."
+    },
+    "tools": {
+      "type": "array",
+      "default": [
+        "point"
+      ],
+      "items": {
+        "type": "string",
+        "enum": [
+          "point",
+          "segment",
+          "line",
+          "ray",
+          "arrow",
+          "circle",
+          "polygon",
+          "polyline"
+        ]
+      },
+      "description": "Les outils proposés : point, segment, line (droite), ray (demi-droite), arrow (vecteur), circle, polygon, polyline (ligne brisée)."
+    },
+    "tool": {
+      "type": "string",
+      "default": "",
+      "description": "Outil sélectionné (vide : le premier de tools)."
+    },
+    "objects": {
+      "type": "array",
+      "default": [],
+      "description": "Les objets tracés par l'apprenant : {type, points} avec les points dans le repère (radius en plus pour un cercle)."
+    },
+    "fixedObjects": {
+      "type": "array",
+      "default": [],
+      "description": "Objets affichés mais non modifiables (figure de départ), au même format que objects."
+    },
+    "maxObjects": {
+      "type": "number",
+      "default": 0,
+      "description": "Nombre maximal d'objets que l'apprenant peut tracer (0 : pas de limite)."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Désactiver le dessin."
+    }
+  }
+}
+    ```
+  </Tab>
+</Tabs>

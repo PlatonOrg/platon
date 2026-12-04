@@ -1,0 +1,70 @@
+/* ViewEncapsulation.None : tous les sélecteurs sont préfixés par wc-clock */
+wc-clock .wc-clock {
+  display: inline-block;
+  line-height: 0;
+}
+
+wc-clock .wc-clock-svg {
+  touch-action: none;
+  user-select: none;
+  max-width: 100%;
+  height: auto;
+}
+
+wc-clock .wc-clock-face {
+  fill: var(--brand-background-components, #fff);
+  stroke: var(--brand-text-primary, #222);
+  stroke-width: 3;
+}
+
+wc-clock .wc-clock-tick {
+  stroke: var(--brand-text-primary, #222);
+  stroke-width: 1;
+}
+
+wc-clock .wc-clock-tick.major {
+  stroke-width: 2.5;
+}
+
+wc-clock .wc-clock-number {
+  fill: var(--brand-text-primary, #222);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+wc-clock .wc-clock-hand {
+  cursor: grab;
+  outline: none;
+}
+
+wc-clock .wc-clock-hand-line {
+  stroke: var(--brand-text-primary, #222);
+  stroke-linecap: round;
+}
+
+wc-clock .wc-clock-hand.hour .wc-clock-hand-line {
+  stroke-width: 7;
+}
+
+wc-clock .wc-clock-hand.minute .wc-clock-hand-line {
+  stroke: var(--brand-color-primary, #1976d2);
+  stroke-width: 4;
+}
+
+wc-clock .wc-clock-hand-hit {
+  stroke: transparent;
+  stroke-width: 20;
+  stroke-linecap: round;
+}
+
+wc-clock .wc-clock-hand:focus-visible .wc-clock-hand-line {
+  stroke: var(--brand-color-warning, #ed6c02);
+}
+
+wc-clock .wc-clock-center {
+  fill: var(--brand-text-primary, #222);
+}
+
+wc-clock .wc-clock-svg.readonly .wc-clock-hand {
+  cursor: default;
+}

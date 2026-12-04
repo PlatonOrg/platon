@@ -15,6 +15,7 @@ import { firstValueFrom } from 'rxjs'
 import { WebComponent, WebComponentHooks } from '../../web-component'
 import { WebComponentChangeDetectorService } from '../../web-component-change-detector.service'
 import { JsxComponentDefinition, type JsxState } from './jsx'
+import { describeBoard } from './jsx.utils'
 import { BaseModule } from '../../shared/components/base/base.module'
 
 declare const JXG: any
@@ -141,6 +142,7 @@ export class JsxComponent implements OnInit, OnDestroy, WebComponentHooks<JsxSta
         }
       }
     }
+    this.state.objects = describeBoard(this.board)
   }
 
   /**

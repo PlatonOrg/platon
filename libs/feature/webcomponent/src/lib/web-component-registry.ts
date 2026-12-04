@@ -35,6 +35,12 @@ import { TimerComponentDefinition } from './widgets/timer/timer'
 import { ConfettiComponentDefinition } from './widgets/confetti/confetti'
 import { ImageClickerComponentDefinition } from './forms/image-clicker/image-clicker'
 import { CrosswordComponentDefinition } from './forms/crossword/crossword'
+import { PuzzleComponentDefinition } from './forms/puzzle/puzzle'
+import { TileGridComponentDefinition } from './forms/tile-grid/tile-grid'
+import { DrawInputComponentDefinition } from './forms/draw-input/draw-input'
+import { ClockComponentDefinition } from './forms/clock/clock'
+import { PythonExecutorComponentDefinition } from './widgets/python-executor/python-executor'
+import { InBrowserEvaluatorComponentDefinition } from './widgets/in-browser-evaluator/in-browser-evaluator'
 
 export const WEB_COMPONENTS_BUNDLES: NgeElementDef[] = [
   {
@@ -235,6 +241,20 @@ export const WEB_COMPONENTS_BUNDLES: NgeElementDef[] = [
     module: () =>
       import(/* webpackChunkName: "wc-confetti" */ './widgets/confetti/confetti.module').then((m) => m.ConfettiModule),
   },
+  {
+    selector: 'wc-python-executor',
+    module: () =>
+      import(/* webpackChunkName: "wc-python-executor" */ './widgets/python-executor/python-executor.module').then(
+        (m) => m.PythonExecutorModule
+      ),
+  },
+  {
+    selector: 'wc-in-browser-evaluator',
+    module: () =>
+      import(
+        /* webpackChunkName: "wc-in-browser-evaluator" */ './widgets/in-browser-evaluator/in-browser-evaluator.module'
+      ).then((m) => m.InBrowserEvaluatorModule),
+  },
 
   // INTERNALS
   {
@@ -243,6 +263,27 @@ export const WEB_COMPONENTS_BUNDLES: NgeElementDef[] = [
       import(/* webpackChunkName: "wc-editorjs-viewer" */ './internals/editorjs-viewer/editorjs-viewer.module').then(
         (m) => m.EditorjsViewerModule
       ),
+  },
+  {
+    selector: 'wc-clock',
+    module: () => import(/* webpackChunkName: "wc-clock" */ './forms/clock/clock.module').then((m) => m.ClockModule),
+  },
+  {
+    selector: 'wc-draw-input',
+    module: () =>
+      import(/* webpackChunkName: "wc-draw-input" */ './forms/draw-input/draw-input.module').then(
+        (m) => m.DrawInputModule
+      ),
+  },
+  {
+    selector: 'wc-tile-grid',
+    module: () =>
+      import(/* webpackChunkName: "wc-tile-grid" */ './forms/tile-grid/tile-grid.module').then((m) => m.TileGridModule),
+  },
+  {
+    selector: 'wc-puzzle',
+    module: () =>
+      import(/* webpackChunkName: "wc-puzzle" */ './forms/puzzle/puzzle.module').then((m) => m.PuzzleModule),
   },
 ]
 
@@ -406,5 +447,35 @@ export const WEB_COMPONENTS_REGISTRY: Provider[] = [
     provide: WEB_COMPONENT_DEFINITIONS,
     multi: true,
     useValue: ImageClickerComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: ClockComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: DrawInputComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: TileGridComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: PuzzleComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: PythonExecutorComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: InBrowserEvaluatorComponentDefinition,
   },
 ]

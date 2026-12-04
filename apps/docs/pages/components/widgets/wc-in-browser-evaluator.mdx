@@ -1,0 +1,165 @@
+---
+title: InBrowserEvaluator
+description: Vérifie la réponse de l'étudiant dans son navigateur, sans appeler le serveur ni la sandbox. La vérification est indicative, aucune note n'est enregistrée, et le code de correction est visible par l'étudiant. À réserver aux entraînements.
+---
+
+import { Callout, Tabs, Tab } from 'nextra/components'
+import { ComponentProperties, Playground } from '../../../components'
+import { useAbsoluteUrl } from '../../../hooks'
+
+# InBrowserEvaluator
+
+`wc-in-browser-evaluator`
+
+Vérifie la réponse de l'étudiant dans son navigateur, sans appeler le serveur ni la sandbox. La vérification est indicative, aucune note n'est enregistrée, et le code de correction est visible par l'étudiant. À réserver aux entraînements.
+
+## Documentation
+
+Le composant InBrowserEvaluator permet à l'étudiant de vérifier sa réponse dans son navigateur, sans appel au serveur ni à la sandbox. Il réduit le nombre d'évaluations envoyées au serveur pendant un entraînement.
+
+### Une vérification indicative
+
+Tout ce qui s'exécute dans le navigateur peut être lu et modifié par l'étudiant :
+
+- **aucune note n'est enregistrée** : seul le bouton « Valider » passe par le `grader` du serveur ;
+- **le code de correction et `data` sont visibles** dans le navigateur : la réponse attendue n'est pas secrète ;
+- ce composant ne doit donc **pas être utilisé dans un examen**.
+
+### Écrire le code de correction
+
+Le code est en JavaScript et s'exécute dans un Web Worker, sans accès à la page ni au réseau. Il dispose de :
+
+- `answer` : l'état du premier composant du formulaire ;
+- `answers` : l'état de tous les composants du formulaire, dans l'ordre ;
+- `data` : la propriété `data` du composant.
+
+Il affecte `grade` (de 0 à 100) et, si besoin, `feedback`, comme dans un `grader` de la sandbox `node`.
+
+### Partager la correction avec le serveur
+
+Pour éviter d'écrire la correction deux fois, placez-la dans une variable et utilisez-la des deux côtés :
+
+```
+check ==
+grade = answer.selection === data.expected ? 100 : 0
+==
+
+builder == #!lang=js
+checker.grader = check
+checker.data = { expected }
+==
+
+grader == #!lang=js
+new Function("answer", "answers", "data", check)(reponse, [reponse], { expected })
+==
+```
+
+N'utilisez pas `eval` dans le `grader` : il ne verrait pas les variables locales dans la sandbox `node`.
+
+### Limites
+
+Seuls les correcteurs en JavaScript, sans fichier ni processus externe, sont possibles. Une vérification est interrompue après `timeout` millisecondes.
+
+
+## Exemple interactif
+
+<Playground
+  width='100%'
+  items={[
+    {
+      name: 'Visualisation',
+      url: 'playground/components/wc-in-browser-evaluator',
+    },
+    ...[
+  {
+    "name": "Exemple: Vérifier sans sandbox",
+    "url": "/playground/exercises/in-browser-evaluator/radio-group.ple"
+  }
+]
+  ]}
+/>
+
+## API
+
+<Tabs items={['Graphique', 'JSON']}>
+  <Tab>
+    <ComponentProperties schema={{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "title": "InBrowserEvaluator",
+  "required": [
+    "grader"
+  ],
+  "properties": {
+    "grader": {
+      "type": "string",
+      "default": "",
+      "description": "Code JavaScript de correction. Il lit answer, answers et data, puis affecte grade et feedback."
+    },
+    "data": {
+      "type": [
+        "object",
+        "array",
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ],
+      "default": "null",
+      "description": "Données transmises au code de correction, par exemple la réponse attendue."
+    },
+    "timeout": {
+      "type": "number",
+      "default": 2000,
+      "description": "Durée maximale d'une vérification (en millisecondes)."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Désactiver le composant?"
+    }
+  }
+}} />
+  </Tab>
+  <Tab>
+    ```json
+    {
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "title": "InBrowserEvaluator",
+  "required": [
+    "grader"
+  ],
+  "properties": {
+    "grader": {
+      "type": "string",
+      "default": "",
+      "description": "Code JavaScript de correction. Il lit answer, answers et data, puis affecte grade et feedback."
+    },
+    "data": {
+      "type": [
+        "object",
+        "array",
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ],
+      "default": "null",
+      "description": "Données transmises au code de correction, par exemple la réponse attendue."
+    },
+    "timeout": {
+      "type": "number",
+      "default": 2000,
+      "description": "Durée maximale d'une vérification (en millisecondes)."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Désactiver le composant?"
+    }
+  }
+}
+    ```
+  </Tab>
+</Tabs>

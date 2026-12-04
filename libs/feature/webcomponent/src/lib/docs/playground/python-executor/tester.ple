@@ -1,0 +1,27 @@
+sandbox = "node"
+
+title = "Tester son code"
+
+editor = :wc-code-editor
+editor.language = "python"
+editor.code ==
+nom = input()
+print("Bonjour", nom)
+==
+
+runner = :wc-python-executor
+runner.stdin = "Ada"
+
+statement ==
+Écrivez un programme qui lit un nom et affiche `Bonjour` suivi de ce nom.
+Testez-le avant de valider.
+==
+
+form ==
+{{ editor }}
+{{ runner }}
+==
+
+grader == #!lang=js
+grade = 100
+==

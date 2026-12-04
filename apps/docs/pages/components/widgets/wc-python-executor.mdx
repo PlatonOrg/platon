@@ -1,0 +1,130 @@
+---
+title: PythonExecutor
+description: Exécute du code Python directement dans le navigateur de l'étudiant et affiche sa sortie. Permet de tester le code d'un éditeur (wc-code-editor) avant de valider sa réponse, sans passer par la sandbox et sans effet sur la note.
+---
+
+import { Callout, Tabs, Tab } from 'nextra/components'
+import { ComponentProperties, Playground } from '../../../components'
+import { useAbsoluteUrl } from '../../../hooks'
+
+# PythonExecutor
+
+`wc-python-executor`
+
+Exécute du code Python directement dans le navigateur de l'étudiant et affiche sa sortie. Permet de tester le code d'un éditeur (wc-code-editor) avant de valider sa réponse, sans passer par la sandbox et sans effet sur la note.
+
+## Documentation
+
+Le composant PythonExecutor permet à l'étudiant de tester son code Python dans son navigateur avant de valider sa réponse.
+
+### Fonctionnement
+
+Le code s'exécute sur le poste de l'étudiant avec Pyodide (Python 3.10 compilé pour le navigateur). Il ne passe pas par la sandbox et n'envoie rien au serveur. Le test n'a aucun effet sur la note : l'évaluation reste celle du `grader`.
+
+Python est téléchargé au premier clic (plusieurs Mo), ce qui peut prendre quelques secondes.
+
+### Lier le composant à un éditeur
+
+Placez le composant dans le `form`, avec un `wc-code-editor`. Il exécute le premier éditeur du formulaire. S'il y en a plusieurs, indiquez lequel avec `editorCid`.
+
+### Limites
+
+- Seule la bibliothèque standard de Python est disponible.
+- `input()` lit les lignes du champ « Entrées » : si elles manquent, le programme s'arrête sur une erreur `EOFError`.
+- Le réseau et les fichiers de l'exercice ne sont pas accessibles.
+- Une exécution est interrompue après `timeout` millisecondes.
+- Comme le code tourne chez l'étudiant, ce composant ne doit pas servir à vérifier une réponse.
+
+
+## Exemple interactif
+
+<Playground
+  width='100%'
+  items={[
+    {
+      name: 'Visualisation',
+      url: 'playground/components/wc-python-executor',
+    },
+    ...[
+  {
+    "name": "Exemple: Tester son code",
+    "url": "/playground/exercises/python-executor/tester.ple"
+  }
+]
+  ]}
+/>
+
+## API
+
+<Tabs items={['Graphique', 'JSON']}>
+  <Tab>
+    <ComponentProperties schema={{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "title": "PythonExecutor",
+  "properties": {
+    "code": {
+      "type": "string",
+      "default": "",
+      "description": "Code à exécuter lorsque le composant n'est lié à aucun éditeur."
+    },
+    "editorCid": {
+      "type": "string",
+      "default": "",
+      "description": "Identifiant (cid) de l'éditeur à exécuter. Par défaut, le premier éditeur de code du formulaire."
+    },
+    "stdin": {
+      "type": "string",
+      "default": "",
+      "description": "Entrées lues par input(), une par ligne. Modifiables par étudiant."
+    },
+    "timeout": {
+      "type": "number",
+      "default": 10000,
+      "description": "Durée maximale d'une exécution (en millisecondes)."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Désactiver le composant?"
+    }
+  }
+}} />
+  </Tab>
+  <Tab>
+    ```json
+    {
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "title": "PythonExecutor",
+  "properties": {
+    "code": {
+      "type": "string",
+      "default": "",
+      "description": "Code à exécuter lorsque le composant n'est lié à aucun éditeur."
+    },
+    "editorCid": {
+      "type": "string",
+      "default": "",
+      "description": "Identifiant (cid) de l'éditeur à exécuter. Par défaut, le premier éditeur de code du formulaire."
+    },
+    "stdin": {
+      "type": "string",
+      "default": "",
+      "description": "Entrées lues par input(), une par ligne. Modifiables par étudiant."
+    },
+    "timeout": {
+      "type": "number",
+      "default": 10000,
+      "description": "Durée maximale d'une exécution (en millisecondes)."
+    },
+    "disabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Désactiver le composant?"
+    }
+  }
+}
+    ```
+  </Tab>
+</Tabs>

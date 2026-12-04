@@ -5,15 +5,33 @@
   dragNdrop
   [class.dragzone]="state.draggable"
   [class.dropzone]="!state.draggable"
+  [class.multiple]="state.multiple && !state.draggable"
   [class.disabled]="state.disabled"
   (dropped)="dropped($event)"
   (dragstart)="state.disabled ? $event.preventDefault() : null"
 >
-  @if (state.content) {
+  @if (state.multiple && !state.draggable) {
+  @for (item of state.items; track $index) {
+  <span class="dnd-item" draggable="true" (dragstart)="itemDragStart($event, item)">
+    <nge-markdown [data]="item"></nge-markdown>
+    @if (!state.disabled) {
+    <button
+      type="button"
+      class="btn-remove"
+      [attr.aria-label]="'Retirer ' + item"
+      (touchstart)="$event.stopPropagation()"
+      (click)="removeItem($index); $event.stopPropagation()"
+    >
+      &times;
+    </button>
+    }
+  </span>
+  }
+  } @else if (state.content) {
   <nge-markdown [data]="state.content"></nge-markdown>
   }
 </div>
-@if (!state.draggable && state.content && !state.disabled) {
+@if (!state.draggable && !state.multiple && state.content && !state.disabled) {
 <span class="btn-clear" (click)="clear()">&times;</span>
 }
 <wc-base [(state)]="state"></wc-base>

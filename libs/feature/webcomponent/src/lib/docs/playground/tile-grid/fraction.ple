@@ -1,0 +1,54 @@
+sandbox = "python"
+
+grille = :wc-tile-grid
+grille.cellSize = 44
+
+builder ==
+import random
+from math import gcd
+random.seed(seed)
+# fraction irréductible p/q, rectangle dont le nombre de cases est un multiple de q
+q = random.choice([3, 4, 5, 6, 8])
+p = random.choice([k for k in range(1, q) if gcd(k, q) == 1])
+lignes = random.choice([2, 3, 4])
+colonnes = q // gcd(q, lignes)
+if colonnes <= 4:
+    colonnes *= 2
+attendu = p * lignes * colonnes // q
+grille["rows"] = lignes
+grille["cols"] = colonnes
+grille["values"] = []
+fraction = "%d/%d" % (p, q)
+==
+
+title ==
+Colorier une fraction d'un rectangle
+==
+
+statement ==
+Coloriez les **{{ fraction }}** du rectangle ci-dessous.
+
+Cliquez sur une case pour la colorier (cliquez de nouveau pour l'effacer), ou faites glisser pour colorier plusieurs cases.
+==
+
+form ==
+{{ grille }}
+==
+
+grader ==
+# on ne lit que les cases attendues (lignes × colonnes du builder) : la taille envoyée par le navigateur est ignorée
+valeurs = grille.get("values") or []
+coloriees = 0
+for r in range(lignes):
+    ligne = valeurs[r] if r < len(valeurs) and isinstance(valeurs[r], list) else []
+    for c in range(colonnes):
+        if c < len(ligne) and ligne[c] not in (0, None):
+            coloriees += 1
+total = lignes * colonnes
+if coloriees == attendu:
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo ! %d cases sur %d, c'est bien %s du rectangle." % (coloriees, total, fraction)}
+else:
+    grade = 0
+    feedback = {"type": "error", "content": "Vous avez colorié %d case(s) sur %d. Il fallait en colorier %d pour obtenir %s." % (coloriees, total, attendu, fraction)}
+==

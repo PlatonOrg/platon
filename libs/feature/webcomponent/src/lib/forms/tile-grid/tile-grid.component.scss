@@ -1,0 +1,88 @@
+/* ViewEncapsulation.None : tous les sélecteurs sont préfixés par wc-tile-grid */
+wc-tile-grid {
+  display: block;
+  max-width: 100%;
+}
+
+wc-tile-grid .wc-tile-grid {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px;
+}
+
+wc-tile-grid .wc-tile-grid-grid {
+  display: inline-flex;
+  flex-direction: column;
+  border-top: 1px solid var(--brand-border-color, #ccc);
+  border-left: 1px solid var(--brand-border-color, #ccc);
+  background: var(--brand-background-components, #fff);
+  color: var(--brand-text-primary, #222);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  line-height: 1;
+}
+
+wc-tile-grid .wc-tile-grid-row {
+  display: flex;
+}
+
+wc-tile-grid .wc-tile-grid-cell {
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-right: 1px solid var(--brand-border-color, #ccc);
+  border-bottom: 1px solid var(--brand-border-color, #ccc);
+  cursor: pointer;
+  outline: none;
+  font-family: inherit;
+  text-align: center;
+  white-space: nowrap;
+}
+
+wc-tile-grid .wc-tile-grid-cell.tone-light {
+  color: #fff;
+}
+
+wc-tile-grid .wc-tile-grid-cell.tone-dark {
+  color: #111;
+}
+
+/* case non modifiable : hachures et curseur interdit */
+wc-tile-grid .wc-tile-grid-cell.fixed {
+  cursor: not-allowed;
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0,
+    transparent 4px,
+    rgba(127, 127, 127, 0.35) 4px,
+    rgba(127, 127, 127, 0.35) 6px
+  );
+}
+
+wc-tile-grid .wc-tile-grid-cell:focus-visible {
+  outline: 3px solid var(--brand-color-warning, #ed6c02);
+  outline-offset: -3px;
+}
+
+wc-tile-grid .wc-tile-grid-grid.disabled {
+  opacity: 0.6;
+}
+
+wc-tile-grid .wc-tile-grid-grid.disabled .wc-tile-grid-cell {
+  cursor: default;
+}
+
+wc-tile-grid .wc-tile-grid-status {
+  min-height: 1.2em;
+  margin-top: 4px;
+  font-size: 0.85em;
+  color: var(--brand-color-warning, #ed6c02);
+}
+
+wc-tile-grid .wc-tile-grid-status:empty {
+  display: none;
+}

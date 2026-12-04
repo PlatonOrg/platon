@@ -62,3 +62,19 @@ WordSelector
 Concevoir un exercice de construction de phrases grammaticalement correctes à partir d'une liste de mots disponibles. WordSelector
 Créer une activité d'apprentissage de langues étrangères où les étudiants doivent mettre en ordre des mots pour former des phrases dans la langue cible. WordSelector
 Mettre en place un exercice de logique séquentielle où l'ordre des mots est important pour la signification de la phrase. WordSelector
+Clock
+Créer un exercice où les étudiants doivent placer les aiguilles d'une horloge pour indiquer une heure donnée en chiffres ou en lettres. Clock
+Concevoir un exercice de calcul de durée où les étudiants montrent l'heure d'arrivée sur une horloge. Clock
+Afficher une horloge en lecture seule et demander aux étudiants de lire l'heure indiquée. Clock
+DrawInput
+Créer un exercice où les étudiants doivent placer des points de coordonnées données dans un repère. DrawInput
+Concevoir un exercice où les étudiants tracent la droite d'équation donnée ou une tangente à une courbe. DrawInput
+Mettre en place une construction géométrique (médiatrice, symétrique, cercle) à compléter sur une figure de départ. DrawInput
+TileGrid
+Créer un exercice où les étudiants doivent colorier une fraction donnée d'un rectangle quadrillé (par exemple 3/8). TileGrid
+Concevoir une activité où les étudiants doivent reproduire ou compléter un motif, une frise ou une figure symétrique sur un quadrillage. TileGrid
+Mettre en place un exercice où les étudiants doivent colorier les cases d'un tableau de nombres qui vérifient une règle (multiples, nombres premiers, parité). TileGrid
+Puzzle
+Créer un exercice où les étudiants doivent remettre dans l'ordre les étapes d'une démonstration présentées dans une grille. Puzzle
+Créer un exercice où les étudiants doivent reconstituer une figure, une carte ou un graphique découpé en morceaux mélangés. Puzzle
+Créer un exercice où les étudiants doivent replacer les cases mélangées d'un tableau de variations ou de valeurs. Puzzle

@@ -1,5 +1,8 @@
 import { stripIndent } from 'common-tags'
 import { defineWebComponent, IWebComponent, WebComponentTypes } from '../../web-component'
+import type { JsxObject } from './jsx.utils'
+
+export type { JsxObject } from './jsx.utils'
 
 export interface JsxPoint {
   x: number
@@ -9,6 +12,7 @@ export interface JsxPoint {
 export interface JsxState extends IWebComponent {
   script: string
   points: Record<string, JsxPoint>
+  objects: Record<string, JsxObject>
   disabled: boolean
   attributes: Record<string, unknown>
 }
@@ -32,6 +36,13 @@ export const JsxComponentDefinition = defineWebComponent({
         type: 'object',
         default: {},
         description: "Les points présents sur l'instance de JSX.",
+      },
+      objects: {
+        type: 'object',
+        default: {},
+        readOnly: true,
+        description:
+          'Les objets nommés de la figure autres que les points (segments, droites, cercles, polygones, courbes, curseurs), mis à jour à chaque modification. En lecture seule.',
       },
       disabled: {
         type: 'boolean',
@@ -60,5 +71,6 @@ export const JsxComponentDefinition = defineWebComponent({
   },
   playgrounds: {
     "Milieu d'un segment": 'midpoint.ple',
+    'Construire une médiatrice': 'mediatrice.ple',
   },
 })

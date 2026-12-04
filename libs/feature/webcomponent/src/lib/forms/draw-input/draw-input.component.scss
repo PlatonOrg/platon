@@ -1,0 +1,133 @@
+/* ViewEncapsulation.None : tous les sélecteurs sont préfixés par wc-draw-input */
+wc-draw-input .wc-draw-input {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+
+wc-draw-input .wc-draw-input-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+wc-draw-input .wc-draw-input-button {
+  font: inherit;
+  font-size: 0.9em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--brand-text-primary, #222);
+  background: var(--brand-background-components, #fff);
+  border: 1px solid var(--brand-border-color, #ccc);
+}
+
+wc-draw-input .wc-draw-input-button[aria-pressed='true'] {
+  color: var(--brand-color-primary-contrast, #fff);
+  background: var(--brand-color-primary, #1976d2);
+  border-color: var(--brand-color-primary, #1976d2);
+}
+
+wc-draw-input .wc-draw-input-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+wc-draw-input .wc-draw-input-button:focus-visible,
+wc-draw-input .wc-draw-input-svg:focus-visible {
+  outline: 2px solid var(--brand-color-warning, #ed6c02);
+  outline-offset: 2px;
+}
+
+wc-draw-input .wc-draw-input-svg {
+  touch-action: none;
+  user-select: none;
+  max-width: 100%;
+  height: auto;
+  cursor: crosshair;
+  border: 1px solid var(--brand-border-color, #ccc);
+  border-radius: 4px;
+}
+
+wc-draw-input .wc-draw-input-svg.erasing {
+  cursor: pointer;
+}
+
+wc-draw-input .wc-draw-input-svg.disabled {
+  cursor: default;
+}
+
+wc-draw-input .wc-draw-input-paper {
+  fill: var(--brand-background-components, #fff);
+}
+
+wc-draw-input .wc-draw-input-grid line {
+  stroke: var(--brand-border-color, #ccc);
+  stroke-width: 0.5;
+  opacity: 0.7;
+}
+
+wc-draw-input .wc-draw-input-axes line {
+  stroke: var(--brand-text-primary, #222);
+  stroke-width: 1;
+}
+
+wc-draw-input .wc-draw-input-axes .label {
+  fill: var(--brand-text-primary, #222);
+  font-size: 10px;
+  font-family: inherit;
+}
+
+wc-draw-input .wc-draw-input-object .stroke {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+wc-draw-input .wc-draw-input-object.user .stroke {
+  stroke: var(--brand-color-primary, #1976d2);
+}
+
+wc-draw-input .wc-draw-input-object.user .vertex {
+  fill: var(--brand-color-primary, #1976d2);
+}
+
+wc-draw-input .wc-draw-input-object.user.polygon .stroke {
+  fill: var(--brand-color-primary, #1976d2);
+  fill-opacity: 0.12;
+}
+
+wc-draw-input .wc-draw-input-object.fixed .stroke {
+  stroke: var(--brand-text-primary, #222);
+}
+
+wc-draw-input .wc-draw-input-object.fixed .vertex {
+  fill: var(--brand-text-primary, #222);
+}
+
+wc-draw-input .wc-draw-input-object.preview .stroke {
+  stroke: var(--brand-color-warning, #ed6c02);
+  stroke-dasharray: 6 4;
+}
+
+wc-draw-input .wc-draw-input-object.preview .vertex {
+  fill: var(--brand-color-warning, #ed6c02);
+}
+
+wc-draw-input .wc-draw-input-arrowhead {
+  fill: var(--brand-color-primary, #1976d2);
+}
+
+wc-draw-input .wc-draw-input-cursor line {
+  stroke: var(--brand-color-warning, #ed6c02);
+  stroke-width: 2;
+}
+
+wc-draw-input .wc-draw-input-status {
+  min-height: 1.3em;
+  font-size: 0.85em;
+  color: var(--brand-text-primary, #222);
+  opacity: 0.8;
+}

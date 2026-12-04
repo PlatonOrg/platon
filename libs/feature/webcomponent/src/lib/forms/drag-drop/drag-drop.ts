@@ -6,6 +6,9 @@ export interface DragDropState extends IWebComponent {
   content: string
   disabled: boolean
   draggable: boolean
+  multiple: boolean
+  items: string[]
+  maxItems: number
 }
 
 export const DragDropComponentDefinition = defineWebComponent({
@@ -44,6 +47,23 @@ export const DragDropComponentDefinition = defineWebComponent({
         default: false,
         description: 'Une valeur indiquant si le composant est une draggable.',
       },
+      multiple: {
+        type: 'boolean',
+        default: false,
+        description:
+          'Pour une zone de dépôt, accepter plusieurs éléments (classement). Les contenus déposés sont alors dans `items`.',
+      },
+      items: {
+        type: 'array',
+        default: [],
+        items: { type: 'string' },
+        description: 'Les contenus (markdown) déposés dans une zone multiple, dans leur ordre de dépôt.',
+      },
+      maxItems: {
+        type: 'number',
+        default: 0,
+        description: "Le nombre maximal d'éléments d'une zone multiple (0 pour ne pas limiter).",
+      },
     },
   },
   showcase: {
@@ -53,5 +73,6 @@ export const DragDropComponentDefinition = defineWebComponent({
   playgrounds: {
     'Associer termes et définitions': 'definitions.ple',
     'Classer par catégories': 'edible-plants.ple',
+    'Classement (zones multiples)': 'classement.ple',
   },
 })

@@ -13,6 +13,8 @@ type EventHandler = (event: unknown) => boolean | undefined
 export interface DragDropEvent {
   source: string
   destination: string
+  /** Élément glissé depuis une zone multiple (`multiple: true`). */
+  item?: string
 }
 
 @Directive({
@@ -121,9 +123,11 @@ export class DragDropDirective implements OnDestroy, AfterContentInit {
 
       const dndId = e.dataTransfer.getData('dnd-id')
       if (dndId) {
+        const item = e.dataTransfer.getData('dnd-item')
         this.dropped.emit({
           source: dndId,
           destination: this.id,
+          ...(item ? { item } : {}),
         })
       }
       return false

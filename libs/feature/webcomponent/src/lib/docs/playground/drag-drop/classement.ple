@@ -1,0 +1,61 @@
+sandbox = "python"
+
+// Éléments à classer
+chat = :wc-drag-drop
+chat.draggable = true
+chat.content = "Le chat"
+
+oie = :wc-drag-drop
+oie.draggable = true
+oie.content = "L'oie"
+
+cochon = :wc-drag-drop
+cochon.draggable = true
+cochon.content = "Le cochon"
+
+faucon = :wc-drag-drop
+faucon.draggable = true
+faucon.content = "Le faucon"
+
+// Zones de classement : plusieurs éléments par zone
+mammiferes = :wc-drag-drop
+mammiferes.multiple = true
+
+oiseaux = :wc-drag-drop
+oiseaux.multiple = true
+
+title ==
+Classer des animaux
+==
+
+statement ==
+Faites glisser chaque animal dans sa catégorie.
+==
+
+form ==
+{{ chat }} {{ oie }} {{ cochon }} {{ faucon }}
+
+**Mammifères** {{ mammiferes }}
+
+**Oiseaux** {{ oiseaux }}
+==
+
+grader ==
+attendu = {
+  "Mammifères": (mammiferes, {"Le chat", "Le cochon"}),
+  "Oiseaux": (oiseaux, {"L'oie", "Le faucon"}),
+}
+justes = 0
+messages = []
+for nom, (zone, bon) in attendu.items():
+    recu = set(x for x in (zone.get("items") or []) if isinstance(x, str))
+    if recu == bon:
+        justes += 1
+    else:
+        messages.append("%s : %d élément(s) mal placé(s) ou manquant(s)" % (nom, len(recu ^ bon)))
+grade = int(100 * justes / len(attendu))
+feedback = {
+  "type": "success" if grade == 100 else "error",
+  "content": "Bravo !" if grade == 100 else "<br>".join(messages),
+}
+==

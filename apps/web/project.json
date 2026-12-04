@@ -114,6 +114,11 @@
             "output": "./assets/vendors/mathlive/"
           },
           {
+            "glob": "{pyodide.js,pyodide.asm.js,pyodide.asm.wasm,pyodide.asm.data,pyodide_py.tar,repodata.json}",
+            "input": "./node_modules/pyodide/",
+            "output": "./assets/vendors/pyodide/"
+          },
+          {
             "glob": "**/*",
             "input": "./node_modules/jsoneditor/dist/",
             "output": "./assets/vendors/jsoneditor/"
