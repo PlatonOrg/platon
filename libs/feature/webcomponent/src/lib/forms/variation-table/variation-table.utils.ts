@@ -110,9 +110,11 @@ export function normalizeRows(rows: unknown, minPoints = 2): TableauRow[] {
       if (type === 'variation' && Array.isArray(p) && i > 0 && i < n - 1) return [str(p[0]), str(p[1])]
       return Array.isArray(p) ? str(p[0]) : str(p)
     })
-    const intervals = fit(row.intervals, k0 - 1, () => '').concat(Array.from({ length: n - k0 }, () => '')).map((v) =>
-      type === 'sign' ? pick(v, SIGNS, SIGN_ALIASES) : type === 'variation' ? pick(v, ARROWS, ARROW_ALIASES) : ''
-    )
+    const intervals = fit(row.intervals, k0 - 1, () => '')
+      .concat(Array.from({ length: n - k0 }, () => ''))
+      .map((v) =>
+        type === 'sign' ? pick(v, SIGNS, SIGN_ALIASES) : type === 'variation' ? pick(v, ARROWS, ARROW_ALIASES) : ''
+      )
     return {
       type,
       label: str(row.label) || (type === 'x' ? 'x' : ''),
@@ -225,7 +227,9 @@ function shiftLocks(row: TableauRow, from: number, delta: number, drop?: string[
 /** Peut-on ajouter une valeur de x entre les points `index` et `index + 1` ? */
 export function canInsert(rows: TableauRow[], index: number, maxPoints: number): boolean {
   const n = rows[0]?.points.length ?? 0
-  return index >= 0 && index < n - 1 && n < maxPoints && rows.every((row) => !isLocked(row, 'i', index) || row.type === 'x')
+  return (
+    index >= 0 && index < n - 1 && n < maxPoints && rows.every((row) => !isLocked(row, 'i', index) || row.type === 'x')
+  )
 }
 
 /**
@@ -291,12 +295,27 @@ export function pointLevel(row: TableauRow, index: number, side = 0): TableauLev
 export function arrowGeometry(row: TableauRow, index: number): TableauArrow | null {
   const arrow = row.intervals[index]
   if (!arrow) return null
-  let y1: number = pointLevel(row, index, 1)
-  let y2: number = pointLevel(row, index + 1, 0)
-  if (arrow === 'up' && y1 <= y2) [y1, y2] = [2, 0]
-  if (arrow === 'down' && y1 >= y2) [y1, y2] = [0, 2]
-  if (arrow === 'const') y1 = y2 = y1 === y2 ? y1 : 1
-  return { x1: '10%', y1: LEVEL_Y[y1], x2: '90%', y2: LEVEL_Y[y2] }
+  const y1: number = pointLevel(row, index, 1)
+  const y2: number = pointLevel(row, index + 1, 0)
+  if (arrow === 'const') {
+    const level = y1 === y2 ? y1 : 1
+    return {
+      x1: '10%',
+      y1: LEVEL_Y[level],
+      x2: '90%',
+      y2: LEVEL_Y[level],
+    }
+  }
+
+  if (arrow === 'up') {
+    return {
+      x1: '10%',
+      y1: LEVEL_Y[2],
+      x2: '90%',
+      y2: LEVEL_Y[0],
+    }
+  }
+  return { x1: '10%', y1: LEVEL_Y[0], x2: '90%', y2: LEVEL_Y[2] } // arrow down
 }
 
 /** Nombre de cases que l'élève doit remplir et qui sont encore vides. */
@@ -325,7 +344,8 @@ export function describeCell(row: TableauRow, kind: 'p' | 'i', index: number): s
     return `${row.label}, ${what} : ${name}. Cliquer pour changer.`
   }
   if (row.type === 'variation' && kind === 'i') {
-    const name = { '': 'à choisir', up: 'croissante', down: 'décroissante', const: 'constante' }[row.intervals[index]] ?? ''
+    const name =
+      { '': 'à choisir', up: 'croissante', down: 'décroissante', const: 'constante' }[row.intervals[index]] ?? ''
     return `${row.label}, ${what} : ${name}. Cliquer pour changer.`
   }
   return `${row.label}, ${what}`

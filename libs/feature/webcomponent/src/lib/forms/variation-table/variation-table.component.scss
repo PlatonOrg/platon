@@ -1,5 +1,3 @@
-/* CSS « à plat » (sans imbrication) : valide en SCSS comme en CSS. */
-
 :host {
   display: block;
   max-width: 100%;
@@ -7,12 +5,25 @@
   --tv-line: currentColor;
   --tv-dash: rgba(128, 128, 128, 0.7);
   --tv-accent: var(--brand-color-primary, #1677ff);
+  --tv-danger: var(--brand-color-danger);
+  --tv-danger-hover:var(--brand-color-warning);
   --tv-cell-height: 2.6em;
   --tv-var-height: 7.2em;
 }
 
+/* table and add button container */
+.tv-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 0.2em;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* table */
 .tv {
   display: grid;
+  flex: 0 0 auto;
   width: max-content;
   min-width: min(100%, 32em);
   border: 1px solid var(--tv-line);
@@ -49,14 +60,16 @@
   min-height: var(--tv-var-height);
 }
 
-/* Traits verticaux sous chaque valeur de x (lignes de signes) */
+/* Vertical line below every value of x */
 .tv-row[data-type='sign'] .tv-point::before {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   left: 50%;
+  width: 0;
   border-left: 1px dashed var(--tv-dash);
+  transform: translateX(-50%);
 }
 
 .tv-row[data-type='sign'] .tv-point.tv-end[data-mark='']::before {
@@ -64,13 +77,13 @@
 }
 
 .tv-row[data-type='sign'] .tv-point[data-mark='||']::before {
-  left: calc(50% - 3px);
   width: 3px;
+  box-sizing: border-box;
   border-left: 1.5px solid var(--tv-line);
   border-right: 1.5px solid var(--tv-line);
 }
 
-/* Boutons qui couvrent toute la case : signe, marque, flèche */
+/* sign, mark, and arrow buttons */
 .tv-button {
   position: relative;
   z-index: 1;
@@ -122,34 +135,48 @@
   font-weight: 600;
 }
 
-/* Ligne de variations : trois niveaux (haut, milieu, bas) */
+/* Variation row */
 .tv-point.tv-var {
   display: grid;
   grid-template-rows: repeat(3, 1fr);
   grid-template-columns: minmax(2.5em, max-content);
   align-items: center;
   justify-items: center;
+  box-sizing: border-box;
 }
 
+/* Forbidden value: three symmetrical columns */
 .tv-point.tv-var.tv-split {
-  grid-template-columns: minmax(2.5em, max-content) 6px minmax(2.5em, max-content);
+  position: relative;
+  grid-template-columns: minmax(2.5em, 1fr) 6px minmax(2.5em, 1fr);
+  column-gap: 0;
 }
 
+/* Left and right values */
 .tv-left {
   grid-column: 1;
+  justify-self: end;
+  margin-right: 0.35em;
 }
 
 .tv-right {
   grid-column: 3;
+  justify-self: start;
+  margin-left: 0.35em;
 }
 
+/* Double vertical bar: central grid column */
 .tv-bar {
-  grid-column: 2;
-  grid-row: 1 / 4;
-  align-self: stretch;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
   width: 3px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
   border-left: 1.5px solid var(--tv-line);
   border-right: 1.5px solid var(--tv-line);
+  pointer-events: none;
 }
 
 .tv-arrow {
@@ -170,10 +197,13 @@
   stroke-width: 1.6;
 }
 
-/* Saisie des valeurs (MathLive) */
+/* numerical MathLive fields */
 .tv-math {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 2.2em;
-  padding: 0.1em 0.25em;
+  padding: 0.1em 0.3em;
   border: none;
   background: transparent;
   color: inherit;
@@ -181,14 +211,29 @@
   text-align: center;
 }
 
+/* modifiable fields */
 .tv-math.tv-editable {
-  border-bottom: 1px dashed var(--tv-dash);
-  border-radius: 2px;
+  border: 1px dashed var(--tv-dash);
+  border-radius: 3px;
+  cursor: text;
+  text-align: center;
+}
+
+.tv-math.tv-editable:hover {
+  border-color: var(--tv-accent);
+  background: rgba(22, 119, 255, 0.035);
 }
 
 .tv-math.tv-editable:focus-within {
-  border-bottom-color: var(--tv-accent);
-  outline: 1px solid var(--tv-accent);
+  border: 1px solid var(--tv-accent);
+  outline: 2px solid rgba(22, 119, 255, 0.15);
+  outline-offset: 1px;
+}
+
+/* Centering MathLive content */
+.tv-math::part(content) {
+  justify-content: center;
+  text-align: center;
 }
 
 .tv-math::part(menu-toggle),
@@ -201,10 +246,20 @@
   padding: 0;
 }
 
-/* Outils de l'élève (ligne « Colonnes ») : ajouter / supprimer une valeur de x, valeur interdite */
+.tv-disabled {
+  pointer-events: none;
+}
+
+/* Infinite symbols */
+.tv-math.tv-infinity {
+  font-size: 1.5em;
+  min-width: 2.5em;
+  padding: 0em;
+}
+
 .tv-tools .tv-cell {
   min-height: 2em;
-  gap: 0.25em;
+  gap: 0.3em;
   border-top: 1px dashed var(--tv-dash);
 }
 
@@ -213,7 +268,11 @@
   font-size: 0.75rem;
 }
 
+/* tools buttons*/
 .tv-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 1.9em;
   height: 1.9em;
   padding: 0 0.3em;
@@ -225,22 +284,39 @@
   font-size: 0.8rem;
   line-height: 1;
   cursor: pointer;
-}
-
-.tv-tool:hover {
-  border-color: var(--tv-accent);
-  color: var(--tv-accent);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .tv-tool:focus-visible {
   outline: 2px solid var(--tv-accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
+/* delete button */
+.tv-remove {
+  border-color: var(--tv-danger);
+  color: var(--tv-danger);
+}
+
+.tv-remove:hover {
+  border-color: var(--tv-danger-hover);
+  background: rgba(220, 53, 69, 0.1);
+  color: var(--tv-danger-hover);
+}
+
+/* forbidden value button*/
 .tv-split-toggle {
   border-radius: 3px;
   font-weight: 600;
   letter-spacing: -0.1em;
+}
+
+.tv-split-toggle:hover {
+  border-color: var(--tv-accent);
+  color: var(--tv-accent);
 }
 
 .tv-split-toggle.tv-active {
@@ -249,11 +325,54 @@
   color: var(--tv-accent);
 }
 
-/* Écrans tactiles : boutons plus grands */
+/* add column button */
+.tv-add-column {
+  display: flex;
+  flex: 0 0 2.5em;
+  width: 2.5em;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 100%;
+  padding: 0.3em;
+  border: 1px dashed var(--tv-dash);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--tv-dash);
+  font: inherit;
+  font-size: 1.5em;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.tv-add-column:hover:not(:disabled) {
+  border-color: var(--tv-accent);
+  background: rgba(22, 119, 255, 0.05);
+  color: var(--tv-accent);
+}
+
+.tv-add-column:focus-visible {
+  outline: 2px solid var(--tv-accent);
+  outline-offset: 2px;
+}
+
+.tv-add-column:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Touchscreens: larger buttons */
 @media (hover: none) {
   .tv-tool {
     min-width: 2.6em;
     height: 2.6em;
     font-size: 0.9rem;
+  }
+
+  .tv-add-column {
+    min-width: 3.4em;
   }
 }
