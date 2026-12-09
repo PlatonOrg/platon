@@ -44,12 +44,11 @@ export class LeaderboardController {
     limit?: number
   ): Promise<ListResponse<ActivityLeaderboardEntryDTO>> {
     const isTeacher = isTeacherRole(req.user.role)
-    const isPrivateMember = await this.activityMemberService.isPrivateMember(id, req.user.id)
     const isInGroup = await this.activityGroupService.isUserInActivityGroup(id, req.user.id)
     const isMember =
       (await this.activityMemberService.isMember(id, req.user.id)) &&
       (await this.activityGroupService.numberOfGroups(id)) === 0
-    if (!isTeacher && !isPrivateMember && !isInGroup && !isMember) {
+    if (!isTeacher && !isInGroup && !isMember) {
       throw new ForbiddenResponse('You are not a member of this activity c')
     }
 

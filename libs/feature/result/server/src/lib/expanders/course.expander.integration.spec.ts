@@ -107,8 +107,28 @@ describe('CourseExpander.statistic (integration)', () => {
       })
     await activity('TP 1')
     await activity('Quiz', true)
-    const catchUp = await activity('Rattrapage')
-    await save(ActivityMemberEntity, { activityId: catchUp.id, memberId: bobRow.id, userId: bob.id })
+    const catchUp = await save(ActivityEntity, {
+      courseId: ap1.id,
+      sectionId: section.id,
+      creatorId: theo.id,
+      source: {
+        resource: 'none',
+        version: 'latest',
+        variables: { title: 'Rattrapage' },
+      } as never,
+      restrictions: [
+        {
+          restriction: [
+            {
+              type: 'Members',
+              config: {
+                members: [bobRow.id],
+              },
+            },
+          ],
+        },
+      ],
+    })
     return { ap1, tina, ines, bob, admin }
   }
 

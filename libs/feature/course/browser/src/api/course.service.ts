@@ -31,6 +31,7 @@ import {
   ReloadActivity,
   PlayableActivity,
   TaughtActivity,
+  ActivityMemberView,
 } from '@platon/feature/course/common'
 import { Observable, Subject, tap } from 'rxjs'
 import { ActivityCorrectorProvider } from '../models/activity-corrector.provider'
@@ -242,20 +243,9 @@ export class CourseService {
   //#endregion
 
   //#region Activity Members
-  createActivityMember(activity: Activity, input: CreateActivityMember): Observable<ActivityMember> {
-    return this.activityMemberProvider.create(activity, input)
-  }
 
-  updateActivityMembers(activity: Activity, input: CreateActivityMember[]): Observable<ListResponse<ActivityMember>> {
-    return this.activityMemberProvider.update(activity, input)
-  }
-
-  searchActivityMembers(activity: Activity): Observable<ListResponse<ActivityMember>> {
+  searchActivityMembers(activity: Activity): Observable<ListResponse<ActivityMemberView>> {
     return this.activityMemberProvider.search(activity)
-  }
-
-  deleteActivityMember(member: ActivityMember): Observable<void> {
-    return this.activityMemberProvider.delete(member)
   }
 
   //#endregion

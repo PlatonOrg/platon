@@ -17,12 +17,26 @@ export class CourseSectionService {
     private readonly repository: Repository<CourseSectionEntity>
   ) {}
 
-  async findById(courseId: string, id: string): Promise<Optional<CourseSectionEntity>> {
-    return Optional.ofNullable(await this.repository.findOne({ where: { courseId, id } }))
+  async findById(courseId: string, id: string, user: User): Promise<Optional<CourseSectionEntity>> {
+    const section = await this.repository.findOne({ where: { courseId, id } })
+    if (!section) {
+      return Optional.empty()
+    }
+    if (section.hidden && !(await this.canSeeHidden(courseId, user))) {
+      return Optional.empty()
+    }
+    return Optional.of(section)
+  }
+
+  private async canSeeHidden(courseId: string, user: User): Promise<boolean> {
+    if (!user) {
+      return false
+    }
+    return this.courseMemberService.hasWritePermission(courseId, user)
   }
 
   async ofCourse(courseId: string, user?: User): Promise<[CourseSectionEntity[], number]> {
-    let showAllSection = true
+    let showAllSection = false
     if (user) {
       showAllSection = await this.courseMemberService.hasWritePermission(courseId, user)
     }
@@ -58,7 +72,7 @@ export class CourseSectionService {
     })
   }
 
-  /** Renames or moves a section of the course: its name and its order are all a client may change. */
+  /** Renames,hide or moves a section of the course: its name,visibility and its order are all a client may change. */
   async update(courseId: string, sectionId: string, changes: UpdateCourseSection): Promise<CourseSectionEntity> {
     return this.dataSource.transaction(async (manager) => {
       const section = await manager.findOne(CourseSectionEntity, {
@@ -93,6 +107,7 @@ export class CourseSectionService {
 
       if (changes.name != null) section.name = changes.name
       if (changes.order != null) section.order = changes.order
+      if (changes.hidden != null) section.hidden = changes.hidden
       return manager.save(section)
     })
   }
