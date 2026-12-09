@@ -1,3 +1,4 @@
+import { notificationGroup } from '@platon/feature/notification/common'
 import { ResourceEventTypes } from '../enums/resource-event-types'
 import { ResourceTypes } from '../enums/resource-types'
 import { ResourceEvent, ResourceEventData, ResourceMemberCreateEventData } from './event.model'
@@ -28,11 +29,11 @@ export interface ResourceInvitationNotification {
 const resourceEventGroup = ({ type, resourceId, actorId, data }: ResourceEvent<ResourceEventData>) => {
   switch (type) {
     case ResourceEventTypes.MEMBER_CREATE:
-      return `RESOURCE-MEMBER:${resourceId}:${(data as ResourceMemberCreateEventData).userId}`
+      return notificationGroup('RESOURCE-MEMBER', resourceId, (data as ResourceMemberCreateEventData)?.userId)
     case ResourceEventTypes.MEMBER_REMOVE:
-      return `RESOURCE-MEMBER:${resourceId}:${actorId}`
+      return notificationGroup('RESOURCE-MEMBER', resourceId, actorId)
     case ResourceEventTypes.RESOURCE_STATUS_CHANGE:
-      return `RESOURCE-STATUS:${resourceId}`
+      return notificationGroup('RESOURCE-STATUS', resourceId)
     default:
       return undefined
   }
@@ -47,7 +48,7 @@ export const resourceNotificationGroup = (data: object): string | undefined => {
   const notification = data as ResourceEventNotification | ResourceInvitationNotification
   switch (notification.type) {
     case RESOURCE_INVITATION_NOTIFICATION:
-      return `${notification.type}:${notification.resourceId}`
+      return notificationGroup(notification.type, notification.resourceId)
     case RESOURCE_EVENT_NOTIFICATION:
       return resourceEventGroup(notification.eventInfo)
     default:

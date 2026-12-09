@@ -16,6 +16,14 @@ describe('resourceNotificationGroup', () => {
     expect(event('MEMBER_REMOVE')).toBe('RESOURCE-MEMBER:circle:u1')
   })
 
+  it('gives no group to a notification without the id of what it is about', () => {
+    expect(resourceNotificationGroup({ type: 'RESOURCE-INVITATION' })).toBeUndefined()
+    expect(event('MEMBER_CREATE')).toBeUndefined()
+    expect(
+      resourceNotificationGroup({ type: 'RESOURCE-EVENT', eventInfo: { type: 'RESOURCE_STATUS_CHANGE', data: {} } })
+    ).toBeUndefined()
+  })
+
   it('groups the changes of status of one resource', () => {
     expect(event('RESOURCE_STATUS_CHANGE')).toBe('RESOURCE-STATUS:circle')
   })

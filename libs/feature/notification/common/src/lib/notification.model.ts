@@ -12,6 +12,13 @@ export interface Notification<TData = unknown> {
 }
 
 /**
+ * The group of a notification: the fact it states and the ids of what it is about. None when an id is
+ * missing, so that notifications about things nobody can tell apart never hide each other.
+ */
+export const notificationGroup = (fact: string, ...ids: unknown[]): string | undefined =>
+  ids.some((id) => id === undefined || id === null) ? undefined : [fact, ...ids].join(':')
+
+/**
  * The notifications of a list with the ones that have just arrived first: each takes the place of the
  * earlier one of its group.
  */

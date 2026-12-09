@@ -1,4 +1,4 @@
-import { Notification, withArrivals } from './notification.model'
+import { Notification, notificationGroup, withArrivals } from './notification.model'
 
 const at = new Date('2026-10-09T12:00:00.000Z')
 
@@ -35,5 +35,16 @@ describe('withArrivals', () => {
     const list = [notification('n1', null), notification('n2')]
 
     expect(ids(withArrivals(list, [notification('n3', null), notification('n4')]))).toEqual(['n3', 'n4', 'n1', 'n2'])
+  })
+})
+
+describe('notificationGroup', () => {
+  it('joins the fact and the ids of what it is about', () => {
+    expect(notificationGroup('RESOURCE-MEMBER', 'r1', 'u1')).toBe('RESOURCE-MEMBER:r1:u1')
+  })
+
+  it('gives no group when an id is missing', () => {
+    expect(notificationGroup('CORRECTION-PENDING', undefined)).toBeUndefined()
+    expect(notificationGroup('RESOURCE-MEMBER', 'r1', null)).toBeUndefined()
   })
 })

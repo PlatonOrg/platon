@@ -17,6 +17,13 @@ describe('courseNotificationGroup', () => {
     expect(group('CORRECTION-PENDING')).not.toBe(group('CORRECTION-PENDING', { activityId: 'a2' }))
   })
 
+  it('gives no group to a notification without the id of what it is about', () => {
+    expect(group('COURSE-MEMBER-CREATION', { courseId: undefined })).toBeUndefined()
+    expect(group('CORRECTION-PENDING', { activityId: undefined })).toBeUndefined()
+    expect(group('CORRECTOR-REMOVED', { activityId: null })).toBeUndefined()
+    expect(group('RESOURCE-MOVED-BY-ADMIN')).toBeUndefined()
+  })
+
   it('groups a corrector named and removed', () => {
     expect(group('CORRECTOR-CREATED')).toBe('CORRECTOR:a1')
     expect(group('CORRECTOR-REMOVED')).toBe('CORRECTOR:a1')

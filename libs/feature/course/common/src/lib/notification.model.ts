@@ -1,3 +1,5 @@
+import { notificationGroup } from '@platon/feature/notification/common'
+
 export const COURSE_MEMBER_CREATION_NOTIFICATION = 'COURSE-MEMBER-CREATION' as const
 export interface CourseMemberCreationNotification {
   type: typeof COURSE_MEMBER_CREATION_NOTIFICATION
@@ -122,17 +124,17 @@ export const courseNotificationGroup = (data: object): string | undefined => {
   const notification = data as GroupedNotification
   switch (notification.type) {
     case COURSE_MEMBER_CREATION_NOTIFICATION:
-      return `${notification.type}:${notification.courseId}`
+      return notificationGroup(notification.type, notification.courseId)
     case ACTIVITY_MEMBER_CREATION_NOTIFICATION:
     case CORRECTION_PENDING_NOTIFICATION:
     case CORRECTION_AVAILABLE_NOTIFICATION:
     case ACTIVITY_CLOSED_NOTIFICATION:
-      return `${notification.type}:${notification.activityId}`
+      return notificationGroup(notification.type, notification.activityId)
     case CORRECTOR_CREATED_NOTIFICATION:
     case CORRECTOR_REMOVED_NOTIFICATION:
-      return `CORRECTOR:${notification.activityId}`
+      return notificationGroup('CORRECTOR', notification.activityId)
     case RESOURCE_MOVED_BY_ADMIN_NOTIFICATION:
-      return `${notification.type}:${notification.resourceId}`
+      return notificationGroup(notification.type, notification.resourceId)
     default:
       return undefined
   }
