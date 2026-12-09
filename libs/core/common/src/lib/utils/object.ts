@@ -10,21 +10,18 @@ type Obj = Record<string, any>
  * @returns The merged object
  */
 export const deepMerge = <T extends Obj>(target: T, source: any, replace = false): Obj => {
-  const targetObj = target as any
   for (const key in source) {
-    if (typeof source[key] === 'object' && source[key] !== null) {
-      if (!(key in target)) {
-        Object.assign(target, { [key]: Array.isArray(source[key]) ? [] : {} })
-      }
-      if (Array.isArray(source[key])) {
-        targetObj[key] = source[key]
-      } else if (!replace) {
-        deepMerge(target[key] as any, source[key] as any)
-      } else {
-        Object.assign(target, { [key]: source[key] })
-      }
+    // Assigning this key would replace the prototype of the target
+    if (key === '__proto__') continue
+
+    const value = source[key]
+    if (typeof value !== 'object' || value === null || Array.isArray(value) || replace) {
+      Object.assign(target, { [key]: value })
+    } else if (Object.prototype.hasOwnProperty.call(target, key)) {
+      // Only into an own property: an inherited one such as `constructor` would lead to `Object.prototype`
+      deepMerge(target[key] as any, value)
     } else {
-      Object.assign(target, { [key]: source[key] })
+      Object.assign(target, { [key]: deepMerge({}, value) })
     }
   }
   return target

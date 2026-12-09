@@ -1,44 +1,35 @@
-export enum NotificationType {
-  COURSE_MEMBER_CREATION = 'COURSE-MEMBER-CREATION',
-  ACTIVITY_MEMBER_CREATION = 'ACTIVITY-MEMBER-CREATION',
-  CORRECTOR_CREATED = 'CORRECTOR-CREATED',
-  CORRECTOR_REMOVED = 'CORRECTOR-REMOVED',
-  CORRECTION_PENDING = 'CORRECTION-PENDING',
-  CORRECTION_AVAILABLE = 'CORRECTION-AVAILABLE',
-  ACTIVITY_CLOSED = 'ACTIVITY-CLOSED',
-  RESOURCE_MOVED_BY_ADMIN = 'RESOURCE-MOVED-BY-ADMIN',
-  EXERCISE_CHANGES = 'EXERCISE-CHANGES',
-  RESOURCE_INVITATION = 'RESOURCE-INVITATION',
-  MEMBER_CREATE = 'MEMBER-CREATE',
-  MEMBER_REMOVE = 'MEMBER-REMOVE',
-  RESOURCE_STATUS_CHANGE = 'RESOURCE-STATUS-CHANGE',
-  RESOURCE_CREATE = 'RESOURCE-CREATE',
-  MODERATION_ACTIVITY_CHANGES = 'MODERATION-ACTIVITY-CHANGES',
-  SESSION_STATE_CHANGES = 'SESSION-STATE-CHANGES',
-}
-
-/** Utility notification. Those are notification that must be receive but not show to user.*/
-export const HIDDEN_NOTIFICATION_TYPES: readonly NotificationType[] = [
-  NotificationType.MODERATION_ACTIVITY_CHANGES,
-  NotificationType.SESSION_STATE_CHANGES,
-  NotificationType.EXERCISE_CHANGES,
-]
-
 export interface Notification<TData = unknown> {
   id: string
   userId: string
   createdAt: Date
   updatedAt: Date
   readAt?: Date | null
-  type: NotificationType
-  groupId: string | null
   data: TData
+  /** Of the notifications of a person that share it, only the latest shows. */
+  groupId?: string | null
+  /** Drives a screen: a person never reads it. */
+  signal?: boolean
+}
+
+/**
+ * The notifications of a list with the ones that have just arrived first: each takes the place of the
+ * earlier one of its group.
+ */
+export const withArrivals = (notifications: Notification[], arrivals: Notification[]): Notification[] => {
+  const groups = new Set(arrivals.map((arrival) => arrival.groupId).filter(Boolean))
+  return [...arrivals, ...notifications.filter((item) => !groups.has(item.groupId))]
+}
+
+/** A change in the notifications of a person, sent live: the unread count, and the notification that has just arrived, if any. */
+export interface NotificationChange<TData = unknown> {
+  readonly unreadCount: number
+  readonly notification?: Notification<TData>
 }
 
 export interface NotificationFilters {
   readonly unread?: boolean
+  /** Leaves out the signals: notifications that drive a screen and that a person never reads. */
+  readonly excludeSignals?: boolean
   readonly offset?: number
   readonly limit?: number
-  /**true to remove all notifications types that are in HIDDEN_NOTIFICATION_TYPES*/
-  readonly excludeHidden?: boolean
 }

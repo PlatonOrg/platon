@@ -3,47 +3,26 @@ import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import { PubSubService } from '@platon/core/server'
 import { MockRepository, mockRepository, mockSelectQueryBuilder } from '@platon/core/testing/server'
+import { Subject } from 'rxjs'
 import { EntityManager, SelectQueryBuilder } from 'typeorm'
 import { NotificationEntity } from './notification.entity'
 import { NOTIFICATION_EXTRA_DATA, NotificationExtraDataProvider } from './notification.provider'
-import { ON_CHANGE_NOTIFICATIONS } from './notification.pubsub'
+import { ON_CHANGE_NOTIFICATIONS, OnChangeNotificationsPayload } from './notification.pubsub'
 import { NotificationService } from './notification.service'
-import {
-  EXERCISE_CHANGES_NOTIFICATION,
-  ExerciseChangesNotification,
-  COURSE_MEMBER_CREATION_NOTIFICATION,
-  CourseMemberCreationNotification,
-  ACTIVITY_MEMBER_CREATION_NOTIFICATION,
-  ActivityMemberCreationNotification,
-  CORRECTOR_CREATED_NOTIFICATION,
-  CorrectorCreatedNotification,
-  CORRECTOR_REMOVED_NOTIFICATION,
-  CorrectorRemovedNotification,
-  CORRECTION_PENDING_NOTIFICATION,
-  CorrectionPendingNotification,
-  CORRECTION_AVAILABLE_NOTIFICATION,
-  CorrectionAvailableNotification,
-  ACTIVITY_CLOSED_NOTIFICATION,
-  ActivityClosedNotification,
-  RESOURCE_MOVED_BY_ADMIN_NOTIFICATION,
-  ResourceMovedByAdminNotification,
-  MODERATION_ACTIVITY_CHANGES_NOTIFICATION,
-  ModerationActivityChangesNotification,
-  SESSION_STATE_CHANGES_NOTIFICATION,
-  SessionStateChangesNotification,
-} from '@platon/feature/course/common'
-import { HIDDEN_NOTIFICATION_TYPES } from '@platon/feature/notification/common'
+import { EXPIRED, LATEST_OF_GROUP, WITH_EARLIER_OF_GROUP } from './notification.sql'
 
 describe('NotificationService', () => {
   let service: NotificationService
   let repository: MockRepository<NotificationEntity>
   let discovery: jest.Mocked<Pick<DiscoveryService, 'providersWithMetaAtKey'>>
-  let pubSubService: jest.Mocked<Pick<PubSubService, 'publish'>>
+  let pubSubService: jest.Mocked<Pick<PubSubService, 'publish' | 'observe'>>
+  let published: Subject<OnChangeNotificationsPayload>
 
   beforeEach(async () => {
     repository = mockRepository<NotificationEntity>()
     discovery = { providersWithMetaAtKey: jest.fn() }
-    pubSubService = { publish: jest.fn().mockResolvedValue(undefined) }
+    published = new Subject()
+    pubSubService = { publish: jest.fn().mockResolvedValue(undefined), observe: jest.fn(() => published) as never }
 
     const module = await Test.createTestingModule({
       providers: [
@@ -60,6 +39,21 @@ describe('NotificationService', () => {
   afterEach(() => {
     jest.clearAllMocks()
   })
+
+  /** The builder of an update or of a deletion, which touches `affected` rows. */
+  const mockWriteQueryBuilder = (affected: number) => {
+    const qb = {
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      delete: jest.fn().mockReturnThis(),
+      from: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected }),
+    }
+    repository.createQueryBuilder.mockReturnValue(qb as never)
+    return qb
+  }
 
   describe('init', () => {
     it('devrait enregistrer les providers de données supplémentaires découverts', async () => {
@@ -85,28 +79,13 @@ describe('NotificationService', () => {
 
   describe('sendToUser', () => {
     it('devrait créer la notification via le repository et publier le changement', async () => {
-      const data: ActivityClosedNotification = {
-        type: ACTIVITY_CLOSED_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        activityId: 'activity-1',
-        activityName: 'Activity 1',
-      }
-      const dateGenerated = { groupId: 'AC_activity-1', type: ACTIVITY_CLOSED_NOTIFICATION }
-
-      const notification = {
-        id: '1',
-        userId: 'user-1',
-        data: data,
-        ...dateGenerated,
-      } as unknown as NotificationEntity
-
+      const notification = { id: '1', userId: 'user-1', data: { type: 'FOO' } } as unknown as NotificationEntity
       repository.create.mockReturnValue(notification)
       repository.save.mockResolvedValue(notification)
 
-      const result = await service.sendToUser('user-1', data)
+      const result = await service.sendToUser('user-1', { type: 'FOO' })
 
-      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-1', data: data, ...dateGenerated })
+      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-1', data: { type: 'FOO' } })
       expect(repository.save).toHaveBeenCalledWith(notification)
       expect(result).toBe(notification)
       expect(pubSubService.publish).toHaveBeenCalledWith(ON_CHANGE_NOTIFICATIONS, {
@@ -116,310 +95,67 @@ describe('NotificationService', () => {
     })
 
     it('devrait utiliser un EntityManager fourni au lieu du repository', async () => {
-      const data: ActivityClosedNotification = {
-        type: ACTIVITY_CLOSED_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        activityId: 'activity-1',
-        activityName: 'Activity 1',
-      }
-      const dateGenerated = { groupId: 'AC_activity-1', type: ACTIVITY_CLOSED_NOTIFICATION }
-
-      const notification = { id: '1', userId: 'user-1', data: data, ...dateGenerated } as unknown as NotificationEntity
-      const entityManager = {
-        create: jest.fn().mockReturnValue(notification),
-        save: jest.fn().mockResolvedValue(notification),
-      } as unknown as EntityManager
-
-      const result = await service.sendToUser('user-1', data, entityManager)
-
-      expect(entityManager.create).toHaveBeenCalledWith(NotificationEntity, {
-        userId: 'user-1',
-        data: data,
-        ...dateGenerated,
-      })
-      expect(entityManager.save).toHaveBeenCalledWith(notification)
-      expect(repository.save).not.toHaveBeenCalled()
-      expect(result).toBe(notification)
-    })
-
-    it('devrait échouer la requête si le type de notification est inconnu', async () => {
       const notification = { id: '1', userId: 'user-1', data: { type: 'FOO' } } as unknown as NotificationEntity
       const entityManager = {
         create: jest.fn().mockReturnValue(notification),
         save: jest.fn().mockResolvedValue(notification),
       } as unknown as EntityManager
 
-      await expect(service.sendToUser('user-1', { type: 'FOO' } as never, entityManager)).rejects.toThrow(
-        'Unknown type of notification : FOO'
-      )
+      const result = await service.sendToUser('user-1', { type: 'FOO' }, entityManager)
+
+      expect(entityManager.create).toHaveBeenCalledWith(NotificationEntity, { userId: 'user-1', data: { type: 'FOO' } })
+      expect(entityManager.save).toHaveBeenCalledWith(notification)
+      expect(repository.save).not.toHaveBeenCalled()
+      expect(result).toBe(notification)
     })
 
     it('ne devrait pas faire échouer la requête si la publication pubsub échoue', async () => {
-      const data: ActivityClosedNotification = {
-        type: ACTIVITY_CLOSED_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        activityId: 'activity-1',
-        activityName: 'Activity 1',
-      }
-      const notification = { id: '1', userId: 'user-1', data: data } as unknown as NotificationEntity
+      const notification = { id: '1', userId: 'user-1', data: { type: 'FOO' } } as unknown as NotificationEntity
       repository.create.mockReturnValue(notification)
       repository.save.mockResolvedValue(notification)
       pubSubService.publish.mockRejectedValue(new Error('boom'))
 
-      await expect(service.sendToUser('user-1', data)).resolves.toBe(notification)
+      await expect(service.sendToUser('user-1', { type: 'FOO' })).resolves.toBe(notification)
+    })
+  })
+
+  describe('declareGroups', () => {
+    beforeEach(() => {
+      repository.create.mockImplementation((entity) => entity as never)
+      repository.save.mockImplementation(async (entity) => entity as never)
+      service.declareGroups((data) => ('foo' in data ? `FOO:${data.foo}` : undefined))
+      service.declareGroups((data) => ('bar' in data ? `BAR:${data.bar}` : undefined))
+    })
+
+    it('devrait donner à la notification le groupe que sa bibliothèque déclare', async () => {
+      expect((await service.sendToUser('user-1', { type: 'BAR', bar: 1 })).groupId).toBe('BAR:1')
+    })
+
+    it("ne devrait pas grouper une notification qu'aucune bibliothèque ne groupe", async () => {
+      expect((await service.sendToUser('user-1', { type: 'BAZ' })).groupId).toBeUndefined()
+    })
+  })
+
+  describe('isSignal', () => {
+    it('devrait reconnaître les types déclarés comme signaux', () => {
+      service.declareSignals('SIGNAL')
+
+      expect(service.isSignal({ data: { type: 'SIGNAL' } } as unknown as NotificationEntity)).toBe(true)
+      expect(service.isSignal({ data: { type: 'FOO' } } as unknown as NotificationEntity)).toBe(false)
     })
   })
 
   describe('sendToAllUsers', () => {
     it('devrait envoyer une notification à chaque utilisateur', async () => {
-      const data: ActivityClosedNotification = {
-        type: ACTIVITY_CLOSED_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        activityId: 'activity-1',
-        activityName: 'Activity 1',
-      }
-      const dateGenerated = { groupId: 'AC_activity-1', type: ACTIVITY_CLOSED_NOTIFICATION }
-
-      const notification = { id: '1', userId: '', data: data } as unknown as NotificationEntity
+      const notification = { id: '1', userId: '', data: { type: 'FOO' } } as unknown as NotificationEntity
       repository.create.mockReturnValue(notification)
       repository.save.mockResolvedValue(notification)
 
-      await service.sendToAllUsers(['user-1', 'user-2'], data)
+      await service.sendToAllUsers(['user-1', 'user-2'], { type: 'FOO' })
 
       expect(repository.create).toHaveBeenCalledTimes(2)
-      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-1', data: data, ...dateGenerated })
-      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-2', data: data, ...dateGenerated })
-    })
-  })
-
-  describe('notification', () => {
-    const event = (subType: string, info: Record<string, unknown>) => ({
-      type: 'RESOURCE-EVENT',
-      eventInfo: { type: subType, ...info },
-    })
-
-    beforeEach(() => {
-      // sendToUser read newNotification.data['type']for his log then send it.
-      repository.create.mockImplementation((entity: any) => entity)
-      repository.save.mockImplementation(async (entity: any) => entity)
-    })
-
-    const exerciseChanges: ExerciseChangesNotification = {
-      type: EXERCISE_CHANGES_NOTIFICATION,
-      userId: 'student-1',
-      activityId: 'act-1',
-      changes: {},
-    }
-
-    const cases: [label: string, data: object, type: string, groupId: string | null][] = [
-      [
-        'COURSE-MEMBER-CREATION',
-        {
-          type: COURSE_MEMBER_CREATION_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-        } as CourseMemberCreationNotification,
-        COURSE_MEMBER_CREATION_NOTIFICATION,
-        'CMC_course-1_user-1',
-      ],
-      [
-        'ACTIVITY-MEMBER-CREATION',
-        {
-          type: ACTIVITY_MEMBER_CREATION_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-          activityId: 'act-1',
-          activityName: 'Act 1',
-        } as ActivityMemberCreationNotification,
-        ACTIVITY_MEMBER_CREATION_NOTIFICATION,
-        'AMC_act-1_user-1',
-      ],
-      [
-        'CORRECTOR-CREATED',
-        {
-          type: CORRECTOR_CREATED_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-          activityId: 'act-1',
-          activityName: 'Act 1',
-        } as CorrectorCreatedNotification,
-        CORRECTOR_CREATED_NOTIFICATION,
-        'CM_act-1_user-1',
-      ],
-      [
-        'CORRECTOR-REMOVED',
-        {
-          type: CORRECTOR_REMOVED_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-          activityId: 'act-1',
-          activityName: 'Act 1',
-        } as CorrectorRemovedNotification,
-        CORRECTOR_REMOVED_NOTIFICATION,
-        'CM_act-1_user-1',
-      ],
-      [
-        'CORRECTION-PENDING',
-        {
-          type: CORRECTION_PENDING_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-          activityId: 'act-1',
-          activityName: 'Act 1',
-        } as CorrectionPendingNotification,
-        CORRECTION_PENDING_NOTIFICATION,
-        'CP_act-1_user-1',
-      ],
-      [
-        'CORRECTION-AVAILABLE',
-        {
-          type: CORRECTION_AVAILABLE_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-          activityId: 'act-1',
-          activityName: 'Act 1',
-        } as CorrectionAvailableNotification,
-        CORRECTION_AVAILABLE_NOTIFICATION,
-        'CA_act-1_user-1',
-      ],
-      [
-        'ACTIVITY-CLOSED',
-        {
-          type: ACTIVITY_CLOSED_NOTIFICATION,
-          courseId: 'course-1',
-          courseName: 'Course 1',
-          activityId: 'act-1',
-          activityName: 'Activity 1',
-        } as ActivityClosedNotification,
-        ACTIVITY_CLOSED_NOTIFICATION,
-        'AC_act-1',
-      ],
-      [
-        'RESOURCE-MOVED-BY-ADMIN',
-        {
-          type: RESOURCE_MOVED_BY_ADMIN_NOTIFICATION,
-          resourceId: 'res-1',
-          resourceName: 'Res 1',
-          circleId: 'circle-1',
-          circleName: 'Circle 1',
-        } as ResourceMovedByAdminNotification,
-        RESOURCE_MOVED_BY_ADMIN_NOTIFICATION,
-        'RMBA_res-1',
-      ],
-      ['EXERCISE-CHANGES', { ...exerciseChanges }, EXERCISE_CHANGES_NOTIFICATION, null],
-      [
-        'RESOURCE-INVITATION',
-        { type: 'RESOURCE-INVITATION', resourceId: 'res-1', resourceName: 'Res 1' },
-        'RESOURCE-INVITATION',
-        'RI_res-1',
-      ],
-      [
-        'MEMBER-CREATE',
-        event('MEMBER_CREATE', { resourceId: 'circle-1', data: { userId: 'user-2' } }),
-        'MEMBER-CREATE',
-        'REMM_circle-1_user-2',
-      ],
-      [
-        'MEMBER-REMOVE',
-        event('MEMBER_REMOVE', { resourceId: 'circle-1', actorId: 'user-2' }),
-        'MEMBER-REMOVE',
-        'REMM_circle-1_user-2',
-      ],
-      [
-        'RESOURCE-STATUS-CHANGE',
-        event('RESOURCE_STATUS_CHANGE', { resourceId: 'res-1' }),
-        'RESOURCE-STATUS-CHANGE',
-        'RERSC_res-1',
-      ],
-      ['RESOURCE-CREATE', event('RESOURCE_CREATE', { resourceId: 'circle-1' }), 'RESOURCE-CREATE', 'RERC_circle-1'],
-      [
-        'MODERATION-ACTIVITY-CHANGES',
-        {
-          type: MODERATION_ACTIVITY_CHANGES_NOTIFICATION,
-          activity: {},
-        } as ModerationActivityChangesNotification,
-        MODERATION_ACTIVITY_CHANGES_NOTIFICATION,
-        null,
-      ],
-      [
-        'SESSION-STATE-CHANGES',
-        {
-          type: SESSION_STATE_CHANGES_NOTIFICATION,
-          userId: 'user-1',
-          activityId: 'act-1',
-          activitySessionId: 'sess-1',
-          terminated: false,
-          extraTime: 0,
-        } as SessionStateChangesNotification,
-        SESSION_STATE_CHANGES_NOTIFICATION,
-        null,
-      ],
-    ]
-
-    it.each(cases)('%s : calcule le type et le groupId', async (_label, data, type, groupId) => {
-      await service.sendToUser('user-1', data)
-
-      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-1', data, type, groupId })
-    })
-
-    it('devrait regrouper CORRECTOR-CREATED et CORRECTOR-REMOVED d’une même activité', async () => {
-      await service.sendToUser('user-1', {
-        type: CORRECTOR_CREATED_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        activityId: 'act-1',
-        activityName: 'Act 1',
-      } as CorrectorCreatedNotification)
-      await service.sendToUser('user-1', {
-        type: CORRECTOR_REMOVED_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        activityId: 'act-1',
-        activityName: 'Act 1',
-      } as CorrectorRemovedNotification)
-
-      const [created, removed] = repository.create.mock.calls.map((call) => (call[0] as any).groupId)
-      expect(created).toBe(removed)
-    })
-
-    it('devrait regrouper MEMBER-CREATE et MEMBER-REMOVE d’un même cercle et d’un même utilisateur', async () => {
-      await service.sendToUser('user-1', event('MEMBER-CREATE', { resourceId: 'circle-1', data: { userId: 'user-2' } }))
-      await service.sendToUser('user-1', event('MEMBER-REMOVE', { resourceId: 'circle-1', actorId: 'user-2' }))
-
-      const [joined, left] = repository.create.mock.calls.map((call) => (call[0] as any).groupId)
-      expect(joined).toBe(left)
-    })
-
-    it("ne devrait pas rejeter l'envoi si un identifiant de groupe manque, mais affecter un groupId à null", async () => {
-      const data = {
-        type: CORRECTION_PENDING_NOTIFICATION,
-        courseId: 'course-1',
-        courseName: 'Course 1',
-        // activityId manquant intentionnellement
-      }
-
-      const notification = { id: '1', userId: 'user-1', data, type: CORRECTION_PENDING_NOTIFICATION, groupId: null }
-      repository.create.mockReturnValue(notification as never)
-      repository.save.mockResolvedValue(notification as never)
-
-      const result = await service.sendToUser('user-1', data as never)
-
-      expect(repository.create).toHaveBeenCalledWith({
-        userId: 'user-1',
-        data,
-        type: CORRECTION_PENDING_NOTIFICATION,
-        groupId: null, // Le groupId doit être forcé à null
-      })
-      expect(result).toBe(notification)
-    })
-
-    it('devrait rejeter un RESOURCE-EVENT sans sous-type', async () => {
-      await expect(service.sendToUser('user-1', { type: 'RESOURCE-EVENT' } as never)).rejects.toThrow(
-        'Unknown type of notification : undefined'
-      )
+      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-1', data: { type: 'FOO' } })
+      expect(repository.create).toHaveBeenCalledWith({ userId: 'user-2', data: { type: 'FOO' } })
     })
   })
 
@@ -436,10 +172,9 @@ describe('NotificationService', () => {
 
       await service.ofUser('user-1')
 
-      expect(qb.where).toHaveBeenCalledWith('notification.user_id = :userId', { userId: 'user-1' })
-      expect(qb.orderBy).toHaveBeenCalledWith('notification.created_at', 'DESC')
-      expect(qb.andWhere).toHaveBeenCalledTimes(2)
-      expect(qb.andWhere).not.toHaveBeenCalledWith('notification.read_at IS NULL')
+      expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      expect(qb.orderBy).toHaveBeenCalledWith('created_at', 'DESC')
+      expect(qb.andWhere.mock.calls).toEqual([[LATEST_OF_GROUP]])
       expect(qb.offset).not.toHaveBeenCalled()
       expect(qb.limit).not.toHaveBeenCalled()
     })
@@ -449,7 +184,17 @@ describe('NotificationService', () => {
 
       await service.ofUser('user-1', { unread: true })
 
-      expect(qb.andWhere).toHaveBeenCalledWith('notification.read_at IS NULL')
+      expect(qb.andWhere).toHaveBeenCalledWith('read_at IS NULL')
+    })
+
+    it('devrait écarter les signaux déclarés quand demandé', async () => {
+      service.declareSignals('SIGNAL')
+
+      await service.ofUser('user-1', { excludeSignals: true })
+
+      expect(qb.andWhere).toHaveBeenCalledWith(expect.stringContaining('NOT IN (:...signals)'), {
+        signals: ['SIGNAL'],
+      })
     })
 
     it('devrait appliquer offset et limit quand fournis', async () => {
@@ -460,58 +205,25 @@ describe('NotificationService', () => {
       expect(qb.offset).toHaveBeenCalledWith(10)
       expect(qb.limit).toHaveBeenCalledWith(5)
     })
-
-    it('ne devrait pas exclure les types utilitaires', async () => {
-      qb.getManyAndCount.mockResolvedValue([[], 0])
-      await service.ofUser('user-1')
-      expect(qb.andWhere).not.toHaveBeenCalledWith('notification.type NOT IN (:...hidden)', expect.anything())
-    })
-
-    it('devrait exclure les types cachés quand excludeHidden est activé', async () => {
-      qb.getManyAndCount.mockResolvedValue([[], 0])
-
-      await service.ofUser('user-1', { excludeHidden: true })
-      expect(qb.andWhere).toHaveBeenCalledTimes(3)
-      expect(qb.andWhere).toHaveBeenCalledWith('notification.type NOT IN (:...hidden)', {
-        hidden: HIDDEN_NOTIFICATION_TYPES,
-      })
-    })
   })
-
-  function mockQueryBuilder() {
-    const qb: Record<string, jest.Mock> = {}
-    for (const method of ['where', 'andWhere', 'orderBy', 'offset', 'limit', 'update', 'set', 'delete', 'from']) {
-      qb[method] = jest.fn().mockReturnValue(qb)
-    }
-    qb['execute'] = jest.fn().mockResolvedValue({ affected: 0 })
-    qb['getManyAndCount'] = jest.fn().mockResolvedValue([[], 0])
-    qb['getCount'] = jest.fn().mockResolvedValue(0)
-    return qb as any
-  }
 
   describe('markAsRead', () => {
     it('devrait mettre à jour readAt et notifier', async () => {
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
+      const qb = mockWriteQueryBuilder(1)
 
       await service.markAsRead('user-1', ['id-1', 'id-2'])
 
-      expect(qb['set']).toHaveBeenCalledWith({ readAt: expect.any(Date) })
-      expect(qb['where']).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
-      expect(qb['andWhere']).toHaveBeenCalledWith(expect.stringContaining('IN (:...ids)'), { ids: ['id-1', 'id-2'] })
-      expect(qb['andWhere']).toHaveBeenCalledWith('read_at IS NULL')
+      expect(qb.set).toHaveBeenCalledWith({ readAt: expect.any(Date) })
+      expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      expect(qb.andWhere).toHaveBeenCalledWith(WITH_EARLIER_OF_GROUP, { ids: ['id-1', 'id-2'] })
       expect(pubSubService.publish).toHaveBeenCalledWith(ON_CHANGE_NOTIFICATIONS, { userId: 'user-1' })
     })
-  })
 
-  describe('markAsUnread', () => {
-    it('devrait remettre readAt à null et notifier', async () => {
-      repository.update.mockResolvedValue({ affected: 1 } as never)
+    it('ne devrait rien faire sans identifiant', async () => {
+      await service.markAsRead('user-1', [])
 
-      await service.markAsUnread('user-1', ['id-1'])
-
-      expect(repository.update).toHaveBeenCalledWith({ userId: 'user-1', id: expect.anything() }, { readAt: null })
-      expect(pubSubService.publish).toHaveBeenCalled()
+      expect(repository.createQueryBuilder).not.toHaveBeenCalled()
+      expect(pubSubService.publish).not.toHaveBeenCalled()
     })
   })
 
@@ -530,25 +242,34 @@ describe('NotificationService', () => {
   })
 
   describe('delete', () => {
-    it('devrait supprimer les notifications et notifier si des lignes ont été affectées', async () => {
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
-      qb['execute'].mockResolvedValue({ affected: 2 })
+    it("devrait supprimer les notifications de l'utilisateur et notifier si des lignes ont été affectées", async () => {
+      const qb = mockWriteQueryBuilder(2)
 
-      await expect(service.delete('user-1', ['n1'])).resolves.toBe(2)
-      expect(qb['from']).toHaveBeenCalledWith(NotificationEntity)
-      expect(qb['where']).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      const result = await service.delete('user-1', ['id-1', 'id-2'])
+
+      expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      expect(qb.andWhere).toHaveBeenCalledWith(WITH_EARLIER_OF_GROUP, { ids: ['id-1', 'id-2'] })
+      expect(result).toBe(2)
       expect(pubSubService.publish).toHaveBeenCalled()
     })
 
     it('ne devrait pas notifier si aucune ligne affectée', async () => {
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
-      qb['execute'].mockResolvedValue({ affected: 0 })
+      mockWriteQueryBuilder(0)
+
       const result = await service.delete('user-1', ['id-1'])
 
       expect(result).toBe(0)
       expect(pubSubService.publish).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('deleteExpired', () => {
+    it('devrait supprimer les notifications expirées et donner leur nombre', async () => {
+      const qb = mockWriteQueryBuilder(3)
+
+      await expect(service.deleteExpired()).resolves.toBe(3)
+
+      expect(qb.where).toHaveBeenCalledWith(EXPIRED)
     })
   })
 
@@ -614,32 +335,77 @@ describe('NotificationService', () => {
   })
 
   describe('unreadCount', () => {
-    beforeEach(() => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-10-21T12:00:00Z'))
-    })
+    let qb: jest.Mocked<SelectQueryBuilder<NotificationEntity>>
 
-    afterEach(() => {
-      jest.useRealTimers()
+    beforeEach(() => {
+      qb = mockSelectQueryBuilder<NotificationEntity>()
+      repository.createQueryBuilder.mockReturnValue(qb)
     })
 
     it("devrait compter les notifications non lues de l'utilisateur", async () => {
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
-      qb['getCount'].mockResolvedValue(4)
+      qb.getCount.mockResolvedValue(4)
 
-      await expect(service.unreadCount('user-1')).resolves.toBe(4)
-      expect(qb['andWhere']).toHaveBeenCalledWith('notification.read_at IS NULL')
-      expect(qb['andWhere']).toHaveBeenCalledWith('notification.created_at > :maxAge', {
-        maxAge: new Date('2025-10-21T12:00:00Z'),
+      const result = await service.unreadCount('user-1')
+
+      expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      expect(qb.andWhere).toHaveBeenCalledWith('read_at IS NULL')
+      expect(result).toBe(4)
+    })
+
+    it('devrait écarter les types déclarés comme signaux', async () => {
+      qb.getCount.mockResolvedValue(1)
+      service.declareSignals('SIGNAL-A', 'SIGNAL-B')
+
+      await service.unreadCount('user-1')
+
+      expect(qb.andWhere).toHaveBeenCalledWith(expect.stringContaining('NOT IN (:...signals)'), {
+        signals: ['SIGNAL-A', 'SIGNAL-B'],
       })
     })
-    it('devrait exclure les types utilitaires', async () => {
-      const qb = mockQueryBuilder()
+  })
+
+  describe('changesOf', () => {
+    let qb: jest.Mocked<SelectQueryBuilder<NotificationEntity>>
+
+    beforeEach(() => {
+      qb = mockSelectQueryBuilder<NotificationEntity>()
       repository.createQueryBuilder.mockReturnValue(qb)
-      await service.unreadCount('user-1')
-      expect(qb['andWhere']).toHaveBeenCalledWith('notification.type NOT IN (:...hidden)', {
-        hidden: ['MODERATION-ACTIVITY-CHANGES', 'SESSION-STATE-CHANGES', 'EXERCISE-CHANGES'],
-      })
+    })
+
+    /** Lets the counts asked by the service come back. */
+    const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+    it("devrait donner le compteur des non lues dès l'abonnement", async () => {
+      qb.getCount.mockResolvedValue(3)
+      const changes: unknown[] = []
+
+      service.changesOf('user-1').subscribe((change) => changes.push(change))
+      await settle()
+
+      expect(changes).toEqual([{ unreadCount: 3 }])
+    })
+
+    it('ne devrait porter que les changements de la personne, avec la notification arrivée et le compteur relu', async () => {
+      qb.getCount.mockResolvedValueOnce(3).mockResolvedValueOnce(4)
+      const notification = { id: 'n1', userId: 'user-1', data: { type: 'FOO' } } as unknown as NotificationEntity
+      const changes: unknown[] = []
+      service.changesOf('user-1').subscribe((change) => changes.push(change))
+      await settle()
+
+      published.next({ userId: 'user-2', newNotification: { ...notification, userId: 'user-2' } as NotificationEntity })
+      published.next({ userId: 'user-1', newNotification: notification })
+      await settle()
+
+      expect(changes).toEqual([{ unreadCount: 3 }, { unreadCount: 4, notification }])
+      expect(qb.getCount).toHaveBeenCalledTimes(2)
+    })
+
+    it("devrait cesser d'écouter le canal quand l'abonnement s'arrête", async () => {
+      qb.getCount.mockResolvedValue(0)
+
+      service.changesOf('user-1').subscribe().unsubscribe()
+
+      expect(published.observed).toBe(false)
     })
   })
 
@@ -648,51 +414,6 @@ describe('NotificationService', () => {
       const notification = { data: { type: 'FOO' } } as unknown as NotificationEntity
 
       await expect(service.withExtraData(notification)).resolves.toBeUndefined()
-    })
-  })
-
-  describe('deleteOldNotifications', () => {
-    beforeEach(() => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-10-21T12:00:00Z'))
-    })
-
-    afterEach(() => {
-      jest.useRealTimers()
-    })
-
-    it("devrait supprimer les notifications de plus d'un an", async () => {
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
-
-      await service.deleteOldNotifications()
-
-      expect(qb['from']).toHaveBeenCalledWith(NotificationEntity)
-      expect(qb['where']).toHaveBeenCalledWith('created_at < :maxAge', {
-        maxAge: new Date('2025-10-21T12:00:00Z'),
-      })
-      expect(qb['execute']).toHaveBeenCalledTimes(1)
-    })
-
-    it('devrait journaliser le nombre de notifications supprimées', async () => {
-      const logSpy = jest.spyOn(service['logger'], 'log').mockImplementation()
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
-      qb['execute'].mockResolvedValue({ affected: 7 })
-
-      await service.deleteOldNotifications()
-
-      expect(logSpy).toHaveBeenCalledWith('Done deleting 7 notifications that were created at least 12 months ago')
-    })
-
-    it("devrait journaliser 0 si rien n'est supprimé", async () => {
-      const logSpy = jest.spyOn(service['logger'], 'log').mockImplementation()
-      const qb = mockQueryBuilder()
-      repository.createQueryBuilder.mockReturnValue(qb)
-      qb['execute'].mockResolvedValue({ affected: undefined })
-
-      await service.deleteOldNotifications()
-
-      expect(logSpy).toHaveBeenCalledWith('Done deleting 0 notifications that were created at least 12 months ago')
     })
   })
 })

@@ -93,3 +93,47 @@ export interface SessionStateChangesNotification {
   /** Extra time (in seconds) granted to the user. */
   extraTime: number
 }
+/**
+ * Notifications that drive a screen (the activity monitor, the player) and that a person never
+ * reads: never shown in a list of notifications, never counted as unread.
+ */
+export const COURSE_SIGNAL_NOTIFICATIONS: readonly string[] = [
+  EXERCISE_CHANGES_NOTIFICATION,
+  MODERATION_ACTIVITY_CHANGES_NOTIFICATION,
+  SESSION_STATE_CHANGES_NOTIFICATION,
+]
+
+type GroupedNotification =
+  | CourseMemberCreationNotification
+  | ActivityMemberCreationNotification
+  | CorrectorCreatedNotification
+  | CorrectorRemovedNotification
+  | CorrectionPendingNotification
+  | CorrectionAvailableNotification
+  | ActivityClosedNotification
+  | ResourceMovedByAdminNotification
+
+/**
+ * The group of a notification of courses: the fact it states and what it is about, so that a person
+ * only sees the latest. Being named corrector and no longer being one are one fact that changes. A
+ * signal has none: each one must reach its screen.
+ */
+export const courseNotificationGroup = (data: object): string | undefined => {
+  const notification = data as GroupedNotification
+  switch (notification.type) {
+    case COURSE_MEMBER_CREATION_NOTIFICATION:
+      return `${notification.type}:${notification.courseId}`
+    case ACTIVITY_MEMBER_CREATION_NOTIFICATION:
+    case CORRECTION_PENDING_NOTIFICATION:
+    case CORRECTION_AVAILABLE_NOTIFICATION:
+    case ACTIVITY_CLOSED_NOTIFICATION:
+      return `${notification.type}:${notification.activityId}`
+    case CORRECTOR_CREATED_NOTIFICATION:
+    case CORRECTOR_REMOVED_NOTIFICATION:
+      return `CORRECTOR:${notification.activityId}`
+    case RESOURCE_MOVED_BY_ADMIN_NOTIFICATION:
+      return `${notification.type}:${notification.resourceId}`
+    default:
+      return undefined
+  }
+}

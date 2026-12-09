@@ -1,6 +1,8 @@
-import { Module } from '@nestjs/common'
+import { Module, OnModuleInit } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { LevelModule, TopicModule, UserModule } from '@platon/core/server'
+import { NotificationService } from '@platon/feature/notification/server'
+import { resourceNotificationGroup } from '@platon/feature/resource/common'
 import { ResourceDependencyService } from './dependency'
 import { ResourceDependencyEntity } from './dependency/dependency.entity'
 import {
@@ -94,4 +96,10 @@ import { ResourceWatcherController, ResourceWatcherEntity, ResourceWatcherServic
     ResourceInvitationService,
   ],
 })
-export class FeatureResourceServerModule {}
+export class FeatureResourceServerModule implements OnModuleInit {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  onModuleInit(): void {
+    this.notificationService.declareGroups(resourceNotificationGroup)
+  }
+}

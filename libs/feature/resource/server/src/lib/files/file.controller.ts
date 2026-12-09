@@ -19,8 +19,15 @@ import { ConfigService } from '@nestjs/config'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { BadRequestResponse, CreatedResponse, SuccessResponse, UnauthorizedResponse } from '@platon/core/common'
-import { Configuration, EventService, IRequest, Public, getContentDisposition } from '@platon/core/server'
-import { PLSourceFile } from '@platon/feature/compiler'
+import {
+  Configuration,
+  DiscardUploadInterceptor,
+  EventService,
+  IRequest,
+  Public,
+  getContentDisposition,
+} from '@platon/core/server'
+import { PLSourceFile, normalizeExerciseGroups } from '@platon/feature/compiler'
 import { ExerciseTransformInput, FileTypes, LATEST, ResourceFile, ResourceTypes } from '@platon/feature/resource/common'
 import { Response } from 'express'
 import * as fs from 'fs'
@@ -35,7 +42,7 @@ import {
 } from './file.event'
 import { JoinPathPipe } from './path.pipe'
 import { ResourceFileService } from './file.service'
-import { RESOURCES_DIR } from './repo'
+import { BUNDLES_DIR, UPLOADS_DIR } from './repo'
 import { ResourceDependencyService } from '../dependency'
 
 const CACHEABLE_EXTENSIONS = [
@@ -252,7 +259,9 @@ export class ResourceFileController {
       if (!main_pla) {
         throw new BadRequestResponse('Main file not found')
       }
-      const exerciseGroups = JSON.parse(Buffer.from(main_pla?.buffer).toString()).exerciseGroups
+      const exerciseGroups = normalizeExerciseGroups(
+        JSON.parse(Buffer.from(main_pla?.buffer).toString()).exerciseGroups
+      )
       const exerciseTree = (
         Object.entries(exerciseGroups) as [
           string,
@@ -294,12 +303,7 @@ export class ResourceFileController {
   }
 
   @Put('/:resourceId/{*path}')
-  @UseInterceptors(
-    FileInterceptor('bundle', {
-      dest: './resources/bundles',
-      preservePath: true,
-    })
-  )
+  @UseInterceptors(FileInterceptor('bundle', { dest: BUNDLES_DIR }), DiscardUploadInterceptor)
   async put(
     @Req() request: IRequest,
     @Param('resourceId') resourceId: string,
@@ -318,7 +322,7 @@ export class ResourceFileController {
         await fs.promises.rename(bundle.path, bundle.path + '.git')
         await repo.mergeBundle(bundle.filename)
       } finally {
-        fs.promises.rm(join(RESOURCES_DIR, 'bundles', `${bundle.filename}.git`), { force: true }).catch(() => {
+        fs.promises.rm(join(BUNDLES_DIR, `${bundle.filename}.git`), { force: true }).catch(() => {
           this.logger.error(`Failed to remove temporary bundle: ${bundle.path}.git`)
         })
       }
@@ -345,12 +349,7 @@ export class ResourceFileController {
   }
 
   @Post('/:resourceId/{*path}')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      dest: './resources/uploads',
-      preservePath: true,
-    })
-  )
+  @UseInterceptors(FileInterceptor('file', { dest: UPLOADS_DIR }), DiscardUploadInterceptor)
   async post(
     @Req() request: IRequest,
     @Param('resourceId') resourceId: string,

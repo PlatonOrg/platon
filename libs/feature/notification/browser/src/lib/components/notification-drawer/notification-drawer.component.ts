@@ -43,7 +43,7 @@ export class NotificationDrawerComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subscriptions.push(
       this.notificationSerivce
-        .paginate(undefined, { excludeHidden: true })
+        .paginate(20, { excludeSignals: true })
         .subscribe(({ unreadCount, notifications, hasMore, fetchMore }) => {
           this.notifications = notifications
           this.counter.next(unreadCount)

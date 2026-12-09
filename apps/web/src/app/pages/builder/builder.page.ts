@@ -306,7 +306,8 @@ export class BuilderPage implements OnInit {
     await this.persistOverrides(resource)
   }
 
-  private async persistOverrides(resource: Resource, showFirstSaveInfo = true): Promise<void> {
+  /** Saves the overrides, and tells whether it worked: the error is shown here, not thrown. */
+  private async persistOverrides(resource: Resource, showFirstSaveInfo = true): Promise<boolean> {
     try {
       this.saving.set(true)
       try {
@@ -333,8 +334,10 @@ export class BuilderPage implements OnInit {
         this.resource.set(resource)
       }
       if (showFirstSaveInfo) this.showFirstSaveInfo()
+      return true
     } catch {
       this.dialogService.error('Erreur lors de la sauvegarde')
+      return false
     } finally {
       this.saving.set(false)
     }
@@ -660,7 +663,8 @@ export class BuilderPage implements OnInit {
       if (action === 'cancel') return false
       if (action === 'save') {
         const resource = this.resource()
-        if (resource) await this.persistOverrides(resource, false)
+        // Leaving after a failed save would discard the edits
+        if (resource && !(await this.persistOverrides(resource, false))) return false
       }
       if (action === 'destroy') await this.deleteResource()
     }

@@ -1,14 +1,15 @@
 import { Global, Module, OnModuleInit } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
+import { NotificationController } from './notification.controller'
 import { NotificationEntity } from './notification.entity'
-import { NotificationChangeResolver, NotificationResolver } from './notification.resolver'
+import { NotificationScheduler } from './notification.scheduler'
 import { NotificationService } from './notification.service'
-import { NotificationSchedulerService } from './notification-scheduler.service'
 
 @Global()
 @Module({
   imports: [TypeOrmModule.forFeature([NotificationEntity])],
-  providers: [NotificationService, NotificationResolver, NotificationChangeResolver, NotificationSchedulerService],
+  controllers: [NotificationController],
+  providers: [NotificationService, NotificationScheduler],
   exports: [TypeOrmModule, NotificationService],
 })
 export class FeatureNotificationServerModule implements OnModuleInit {
