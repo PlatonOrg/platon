@@ -20,7 +20,15 @@ describe('NotificationController', () => {
   let service: jest.Mocked<
     Pick<
       NotificationService,
-      'ofUser' | 'unreadCount' | 'changesOf' | 'markAsRead' | 'markAllAsRead' | 'delete' | 'deleteAll' | 'withExtraData'
+      | 'ofUser'
+      | 'unreadCount'
+      | 'changesOf'
+      | 'markAsRead'
+      | 'markAllAsRead'
+      | 'delete'
+      | 'deleteAll'
+      | 'withExtraData'
+      | 'isSignal'
     >
   >
   const user = createUserEntity({ id: 'user-1' })
@@ -39,6 +47,7 @@ describe('NotificationController', () => {
       delete: jest.fn(),
       deleteAll: jest.fn(),
       withExtraData: jest.fn().mockResolvedValue(undefined),
+      isSignal: jest.fn().mockReturnValue(false),
     }
     const module = await Test.createTestingModule({
       controllers: [NotificationController],
@@ -64,6 +73,15 @@ describe('NotificationController', () => {
     expect(response.resources[0]).toEqual(
       expect.objectContaining({ id: 'n1', userId: 'user-1', createdAt: at, readAt: null })
     )
+  })
+
+  it('says which notifications are signals', async () => {
+    service.ofUser.mockResolvedValue([[notification('n1'), notification('n2')], 2])
+    service.isSignal.mockImplementation((item) => item.id === 'n2')
+
+    const response = await controller.list(req, {})
+
+    expect(response.resources.map((item) => item.signal)).toEqual([false, true])
   })
 
   it('keeps to 50 notifications when the request does not say how many', async () => {

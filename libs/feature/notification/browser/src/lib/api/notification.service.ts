@@ -2,7 +2,12 @@ import { HttpClient } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core'
 import { EventStreamClient, StreamEvent, StreamMessage, buildHttpParams } from '@platon/core/browser/shared'
 import { ItemResponse, ListResponse } from '@platon/core/common'
-import { Notification, NotificationChange, NotificationFilters } from '@platon/feature/notification/common'
+import {
+  Notification,
+  NotificationChange,
+  NotificationFilters,
+  withArrivals,
+} from '@platon/feature/notification/common'
 import {
   Observable,
   Subject,
@@ -88,14 +93,16 @@ export class NotificationService {
   }
 
   /**
-   * The `limit` most recent notifications, signals included, kept up to date: each notification that
-   * arrives comes first, the changes made through this service show at once, and the first page is
+   * The `limit` most recent notifications, signals included unless `excludeSignals` asks otherwise, kept
+   * up to date: each notification that arrives comes first, in place of the earlier one of its group,
+   * the changes made through this service show at once, and the first page is
    * read again when the stream opens again, for what arrived while it was closed.
    *
    * The emitted value holds a `fetchMore` function that loads the next `limit` notifications.
    * @param limit The number of notifications to load at a time (default to 20).
+   * @param filters What the list leaves out.
    */
-  paginate(limit = 20): Observable<NotificationPagination> {
+  paginate(limit = 20, filters: Pick<NotificationFilters, 'excludeSignals'> = {}): Observable<NotificationPagination> {
     return new Observable<NotificationPagination>((subscriber) => {
       let notifications: Notification[] = []
       let total = 0
@@ -109,13 +116,13 @@ export class NotificationService {
       const merge = (page: ListResponse<Notification>, place: 'first' | 'last') => {
         const known = new Set(notifications.map((item) => item.id))
         const unknown = page.resources.filter((item) => !known.has(item.id))
-        notifications = place === 'first' ? [...unknown, ...notifications] : [...notifications, ...unknown]
+        notifications = place === 'first' ? withArrivals(notifications, unknown) : [...notifications, ...unknown]
         total = page.total
         loaded = true
         emit()
       }
       const fetchMore = () => {
-        this.list({ offset: notifications.length, limit }).subscribe({
+        this.list({ ...filters, offset: notifications.length, limit }).subscribe({
           next: (page) => merge(page, 'last'),
           error: console.error,
         })
@@ -123,22 +130,24 @@ export class NotificationService {
 
       const subscription = new Subscription()
       subscription.add(
-        this.list({ limit })
+        this.list({ ...filters, limit })
           .pipe(retry({ delay: (_, attempt) => timer(Math.min(1_000 * 2 ** (attempt - 1), 30_000)) }))
           .subscribe((page) => merge(page, 'last'))
       )
       subscription.add(
         this.events.pipe(filter((event) => event.kind === 'opened' && loaded)).subscribe(() => {
-          this.list({ limit }).subscribe({ next: (page) => merge(page, 'first'), error: console.error })
+          this.list({ ...filters, limit }).subscribe({ next: (page) => merge(page, 'first'), error: console.error })
         })
       )
       subscription.add(
         this.live.subscribe((change) => {
           unreadCount = change.unreadCount
           const { notification } = change
-          if (notification && !notifications.some((item) => item.id === notification.id)) {
-            notifications = [notification, ...notifications]
-            total++
+          const shown = notification && !(filters.excludeSignals && notification.signal)
+          if (shown && !notifications.some((item) => item.id === notification.id)) {
+            const before = notifications.length
+            notifications = withArrivals(notifications, [notification])
+            total += notifications.length - before
           }
           emit()
         })

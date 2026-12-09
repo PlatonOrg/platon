@@ -2,11 +2,11 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { DialogService } from '@platon/core/browser/shared'
 import { LoadStatus } from '@platon/design-system'
-import { Notification } from '@platon/feature/notification/common'
+import { Notification, withArrivals } from '@platon/feature/notification/common'
 import { Subscription, firstValueFrom } from 'rxjs'
 import { NOTIFICATIONS_PAGE_SIZE, NotificationPage, NotificationsApi } from './notifications-api'
 import { plural } from '../../../shared/plural'
-import { InvitationAnswer, isSignal } from '../notifications.vm'
+import { InvitationAnswer } from '../notifications.vm'
 
 const deleteAllTitle = (total: number): string =>
   plural(total, 'Supprimer votre notification\u00a0?', `Supprimer vos ${total} notifications\u00a0?`)
@@ -53,7 +53,7 @@ export class NotificationsStore {
         next: ({ unreadCount, notification }) => {
           this.countIsLive = true
           this.unreadCount.set(unreadCount)
-          if (notification && !isSignal(notification) && this.status() === 'ready') this.prepend(notification)
+          if (notification && !notification.signal && this.status() === 'ready') this.prepend(notification)
         },
         error: (error: unknown) => console.error(error),
       })
@@ -209,9 +209,11 @@ export class NotificationsStore {
   }
 
   private prepend(notification: Notification): void {
-    if (this.notifications().some((candidate) => candidate.id === notification.id)) return
-    this.notifications.update((notifications) => [notification, ...notifications])
-    this.total.update((total) => total + 1)
+    const shown = this.notifications()
+    if (shown.some((candidate) => candidate.id === notification.id)) return
+    const notifications = withArrivals(shown, [notification])
+    this.notifications.set(notifications)
+    this.total.update((total) => total + notifications.length - shown.length)
   }
 
   private replace(id: string, changes: Partial<Notification>): void {

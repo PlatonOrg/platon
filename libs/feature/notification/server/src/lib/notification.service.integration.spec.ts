@@ -195,4 +195,119 @@ describe('NotificationService (integration)', () => {
       expect(total).toBe(2)
     })
   })
+
+  describe('regroupement', () => {
+    const pending = (activityId: string) => ({ type: 'CORRECTION-PENDING', activityId })
+
+    const send = async (user: UserEntity, data: object, minutesAgo: number) => {
+      const { id } = await service.sendToUser(user.id, data)
+      await dataSource.query(`UPDATE "Notifications" SET created_at = now() - $1 * interval '1 minute' WHERE id = $2`, [
+        minutesAgo,
+        id,
+      ])
+      return id
+    }
+
+    const idsOf = async (user: UserEntity) => {
+      const rows = await notificationRepo.find({ where: { userId: user.id } })
+      return rows.map(({ id }) => id).sort()
+    }
+
+    beforeEach(() => {
+      service.declareGroups((data) => ('activityId' in data ? `PENDING:${data.activityId}` : undefined))
+    })
+
+    it('ofUser ne devrait donner que la plus récente de chaque groupe, avec un total juste', async () => {
+      const user = await seedUser()
+      await send(user, pending('a1'), 30)
+      const other = await send(user, pending('a2'), 20)
+      const latest = await send(user, pending('a1'), 10)
+
+      const [notifications, total] = await service.ofUser(user.id)
+
+      expect(notifications.map(({ id }) => id)).toEqual([latest, other])
+      expect(total).toBe(2)
+    })
+
+    it('ne devrait pas regrouper les notifications sans groupe', async () => {
+      const user = await seedUser()
+      await send(user, { type: 'FOO' }, 20)
+      await send(user, { type: 'FOO' }, 10)
+
+      expect((await service.ofUser(user.id))[1]).toBe(2)
+    })
+
+    it('ne devrait pas mêler le même groupe de deux personnes', async () => {
+      const user1 = await seedUser()
+      const user2 = await seedUser()
+      const older = await send(user1, pending('a1'), 20)
+      await send(user2, pending('a1'), 10)
+
+      const [notifications] = await service.ofUser(user1.id)
+
+      expect(notifications.map(({ id }) => id)).toEqual([older])
+    })
+
+    it('unreadCount devrait compter une notification par groupe, et aucune si la plus récente est lue', async () => {
+      const user = await seedUser()
+      await send(user, pending('a1'), 30)
+      const latest = await send(user, pending('a1'), 20)
+      await send(user, pending('a2'), 10)
+      expect(await service.unreadCount(user.id)).toBe(2)
+
+      await service.markAsRead(user.id, [latest])
+
+      expect(await service.unreadCount(user.id)).toBe(1)
+    })
+
+    it('markAsRead devrait marquer les plus anciennes du groupe, pas une plus récente', async () => {
+      const user = await seedUser()
+      const oldest = await send(user, pending('a1'), 30)
+      const middle = await send(user, pending('a1'), 20)
+      await send(user, pending('a1'), 10)
+
+      await service.markAsRead(user.id, [middle])
+
+      const rows = await notificationRepo.find({ where: { userId: user.id } })
+      const read = rows.filter(({ readAt }) => readAt).map(({ id }) => id)
+      expect(read.sort()).toEqual([oldest, middle].sort())
+    })
+
+    it('delete devrait supprimer les plus anciennes du groupe, sans toucher aux autres groupes', async () => {
+      const user = await seedUser()
+      await send(user, pending('a1'), 30)
+      const other = await send(user, pending('a2'), 20)
+      const latest = await send(user, pending('a1'), 10)
+
+      expect(await service.delete(user.id, [latest])).toBe(2)
+
+      expect(await idsOf(user)).toEqual([other])
+    })
+
+    it("ne devrait ni lire ni supprimer le même groupe d'une autre personne", async () => {
+      const owner = await seedUser()
+      const other = await seedUser()
+      const owned = await send(owner, pending('a1'), 20)
+      const own = await send(other, pending('a1'), 10)
+
+      await service.markAsRead(other.id, [own, owned])
+      await service.delete(other.id, [own, owned])
+
+      const rows = await notificationRepo.find()
+      expect(rows.map(({ id, readAt }) => ({ id, readAt }))).toEqual([{ id: owned, readAt: null }])
+    })
+
+    it('deleteExpired devrait supprimer les notifications de plus d’un an, lues ou non', async () => {
+      const day = 24 * 60
+      const user = await seedUser()
+      const expiredRead = await send(user, pending('a1'), 367 * day)
+      await notificationRepo.update(expiredRead, { readAt: new Date() })
+      await send(user, pending('a2'), 367 * day)
+      const kept = await send(user, pending('a3'), 364 * day)
+
+      expect(await service.deleteExpired()).toBe(2)
+
+      expect(await idsOf(user)).toEqual([kept])
+    })
+  })
 })

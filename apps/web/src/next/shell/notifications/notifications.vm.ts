@@ -9,7 +9,6 @@ import {
   CORRECTOR_CREATED_NOTIFICATION,
   CORRECTOR_REMOVED_NOTIFICATION,
   COURSE_MEMBER_CREATION_NOTIFICATION,
-  COURSE_SIGNAL_NOTIFICATIONS,
   CorrectionAvailableNotification,
   CorrectionPendingNotification,
   CorrectorCreatedNotification,
@@ -68,12 +67,6 @@ type KnownNotification =
   | ResourceInvitationNotification
 
 type ViewContent = Omit<NotificationView, 'id' | 'date' | 'unread'>
-
-const typeOf = (notification: Notification): unknown => (notification.data as { type?: unknown } | null)?.type
-
-/** Notifications that drive a screen (activity monitor, player): a person never reads them. */
-export const isSignal = (notification: Notification): boolean =>
-  COURSE_SIGNAL_NOTIFICATIONS.includes(typeOf(notification) as string)
 
 /** What a count of unread notifications counts, read after it: « 1 non lue », « 3 non lues ». */
 export const unreadLabel = (count: number): string => plural(count, 'non lue', 'non lues')
@@ -175,11 +168,11 @@ const contentOf = (data: KnownNotification, me: string): ViewContent | undefined
 }
 
 /**
- * A notification as the panel shows it, for the person `me`. A signal, or a type this interface does
- * not know, has no view.
+ * A notification as the panel shows it, for the person `me`. A signal (the server says which, for the
+ * types every library declares), or a type this interface does not know, has no view.
  */
 export const notificationView = (notification: Notification, me: string): NotificationView | undefined => {
-  if (isSignal(notification)) return undefined
+  if (notification.signal) return undefined
   const content = contentOf(notification.data as KnownNotification, me)
   if (!content) return undefined
   return {

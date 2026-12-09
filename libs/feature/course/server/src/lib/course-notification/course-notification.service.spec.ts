@@ -10,7 +10,9 @@ import { CourseNotificationService } from './course-notification.service'
 describe('CourseNotificationService', () => {
   let service: CourseNotificationService
   let dataSource: { query: jest.Mock }
-  let notificationService: jest.Mocked<Pick<NotificationService, 'sendToUser' | 'sendToAllUsers' | 'declareSignals'>>
+  let notificationService: jest.Mocked<
+    Pick<NotificationService, 'sendToUser' | 'sendToAllUsers' | 'declareSignals' | 'declareGroups'>
+  >
   let monitorPresenceService: jest.Mocked<Pick<CourseMonitorPresenceService, 'getActiveMonitoringUsers'>>
 
   beforeEach(async () => {
@@ -19,6 +21,7 @@ describe('CourseNotificationService', () => {
       sendToUser: jest.fn().mockResolvedValue(undefined),
       sendToAllUsers: jest.fn().mockResolvedValue(undefined),
       declareSignals: jest.fn(),
+      declareGroups: jest.fn(),
     }
     monitorPresenceService = { getActiveMonitoringUsers: jest.fn() }
 
@@ -42,7 +45,18 @@ describe('CourseNotificationService', () => {
     it("devrait déclarer comme signaux les notifications du suivi d'une activité et du lecteur", () => {
       service.onModuleInit()
 
-      expect(notificationService.declareSignals).toHaveBeenCalledWith('EXERCISE-CHANGES', 'MODERATION-ACTIVITY-CHANGES')
+      expect(notificationService.declareSignals).toHaveBeenCalledWith(
+        'EXERCISE-CHANGES',
+        'MODERATION-ACTIVITY-CHANGES',
+        'SESSION-STATE-CHANGES'
+      )
+    })
+
+    it('devrait déclarer comment grouper les notifications de cours', () => {
+      service.onModuleInit()
+
+      const [[group]] = notificationService.declareGroups.mock.calls
+      expect(group({ type: 'CORRECTION-PENDING', activityId: 'a1' })).toBe('CORRECTION-PENDING:a1')
     })
   })
 

@@ -89,11 +89,24 @@ describe('NotificationsStore', () => {
     expect(store.total()).toBe(3)
   })
 
-  it('leaves the signals out of the list', async () => {
+  it('shows a new notification in place of the earlier one of its group', async () => {
+    api.page.mockReturnValueOnce(
+      page([notification('n1'), { ...notification('n2'), groupId: 'CORRECTION-PENDING:a1' }])
+    )
     store.open()
     await settle()
 
-    changes.next({ unreadCount: 3, notification: notification('s1', 'MODERATION-ACTIVITY-CHANGES') })
+    changes.next({ unreadCount: 2, notification: { ...notification('n3'), groupId: 'CORRECTION-PENDING:a1' } })
+
+    expect(store.notifications().map((n) => n.id)).toEqual(['n3', 'n1'])
+    expect(store.total()).toBe(2)
+  })
+
+  it('leaves out of the list what the server marks as a signal', async () => {
+    store.open()
+    await settle()
+
+    changes.next({ unreadCount: 3, notification: { ...notification('s1'), signal: true } })
 
     expect(store.notifications().map((n) => n.id)).toEqual(['n1', 'n2'])
   })

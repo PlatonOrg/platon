@@ -67,6 +67,9 @@ export class NotificationController {
 
   private async toDTO(notification: Notification<Record<string, unknown>>): Promise<NotificationDTO> {
     const extra = await this.service.withExtraData(notification)
-    return Mapper.map({ ...notification, data: { ...notification.data, ...extra } }, NotificationDTO)
+    return Mapper.map(
+      { ...notification, data: { ...notification.data, ...extra }, signal: this.service.isSignal(notification) },
+      NotificationDTO
+    )
   }
 }

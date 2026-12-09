@@ -4,11 +4,12 @@ import { getRepositoryToken } from '@nestjs/typeorm'
 import { PubSubService } from '@platon/core/server'
 import { MockRepository, mockRepository, mockSelectQueryBuilder } from '@platon/core/testing/server'
 import { Subject } from 'rxjs'
-import { EntityManager, In, SelectQueryBuilder } from 'typeorm'
+import { EntityManager, SelectQueryBuilder } from 'typeorm'
 import { NotificationEntity } from './notification.entity'
 import { NOTIFICATION_EXTRA_DATA, NotificationExtraDataProvider } from './notification.provider'
 import { ON_CHANGE_NOTIFICATIONS, OnChangeNotificationsPayload } from './notification.pubsub'
 import { NotificationService } from './notification.service'
+import { EXPIRED, LATEST_OF_GROUP, WITH_EARLIER_OF_GROUP } from './notification.sql'
 
 describe('NotificationService', () => {
   let service: NotificationService
@@ -38,6 +39,21 @@ describe('NotificationService', () => {
   afterEach(() => {
     jest.clearAllMocks()
   })
+
+  /** The builder of an update or of a deletion, which touches `affected` rows. */
+  const mockWriteQueryBuilder = (affected: number) => {
+    const qb = {
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      delete: jest.fn().mockReturnThis(),
+      from: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected }),
+    }
+    repository.createQueryBuilder.mockReturnValue(qb as never)
+    return qb
+  }
 
   describe('init', () => {
     it('devrait enregistrer les providers de données supplémentaires découverts', async () => {
@@ -103,6 +119,32 @@ describe('NotificationService', () => {
     })
   })
 
+  describe('declareGroups', () => {
+    beforeEach(() => {
+      repository.create.mockImplementation((entity) => entity as never)
+      repository.save.mockImplementation(async (entity) => entity as never)
+      service.declareGroups((data) => ('foo' in data ? `FOO:${data.foo}` : undefined))
+      service.declareGroups((data) => ('bar' in data ? `BAR:${data.bar}` : undefined))
+    })
+
+    it('devrait donner à la notification le groupe que sa bibliothèque déclare', async () => {
+      expect((await service.sendToUser('user-1', { type: 'BAR', bar: 1 })).groupId).toBe('BAR:1')
+    })
+
+    it("ne devrait pas grouper une notification qu'aucune bibliothèque ne groupe", async () => {
+      expect((await service.sendToUser('user-1', { type: 'BAZ' })).groupId).toBeUndefined()
+    })
+  })
+
+  describe('isSignal', () => {
+    it('devrait reconnaître les types déclarés comme signaux', () => {
+      service.declareSignals('SIGNAL')
+
+      expect(service.isSignal({ data: { type: 'SIGNAL' } } as unknown as NotificationEntity)).toBe(true)
+      expect(service.isSignal({ data: { type: 'FOO' } } as unknown as NotificationEntity)).toBe(false)
+    })
+  })
+
   describe('sendToAllUsers', () => {
     it('devrait envoyer une notification à chaque utilisateur', async () => {
       const notification = { id: '1', userId: '', data: { type: 'FOO' } } as unknown as NotificationEntity
@@ -132,7 +174,7 @@ describe('NotificationService', () => {
 
       expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
       expect(qb.orderBy).toHaveBeenCalledWith('created_at', 'DESC')
-      expect(qb.andWhere).not.toHaveBeenCalled()
+      expect(qb.andWhere.mock.calls).toEqual([[LATEST_OF_GROUP]])
       expect(qb.offset).not.toHaveBeenCalled()
       expect(qb.limit).not.toHaveBeenCalled()
     })
@@ -167,15 +209,21 @@ describe('NotificationService', () => {
 
   describe('markAsRead', () => {
     it('devrait mettre à jour readAt et notifier', async () => {
-      repository.update.mockResolvedValue({ affected: 1 } as never)
+      const qb = mockWriteQueryBuilder(1)
 
       await service.markAsRead('user-1', ['id-1', 'id-2'])
 
-      expect(repository.update).toHaveBeenCalledWith(
-        { userId: 'user-1', id: expect.anything() },
-        { readAt: expect.any(Date) }
-      )
+      expect(qb.set).toHaveBeenCalledWith({ readAt: expect.any(Date) })
+      expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      expect(qb.andWhere).toHaveBeenCalledWith(WITH_EARLIER_OF_GROUP, { ids: ['id-1', 'id-2'] })
       expect(pubSubService.publish).toHaveBeenCalledWith(ON_CHANGE_NOTIFICATIONS, { userId: 'user-1' })
+    })
+
+    it('ne devrait rien faire sans identifiant', async () => {
+      await service.markAsRead('user-1', [])
+
+      expect(repository.createQueryBuilder).not.toHaveBeenCalled()
+      expect(pubSubService.publish).not.toHaveBeenCalled()
     })
   })
 
@@ -195,22 +243,33 @@ describe('NotificationService', () => {
 
   describe('delete', () => {
     it("devrait supprimer les notifications de l'utilisateur et notifier si des lignes ont été affectées", async () => {
-      repository.delete.mockResolvedValue({ affected: 2 } as never)
+      const qb = mockWriteQueryBuilder(2)
 
       const result = await service.delete('user-1', ['id-1', 'id-2'])
 
-      expect(repository.delete).toHaveBeenCalledWith({ userId: 'user-1', id: In(['id-1', 'id-2']) })
+      expect(qb.where).toHaveBeenCalledWith('user_id = :userId', { userId: 'user-1' })
+      expect(qb.andWhere).toHaveBeenCalledWith(WITH_EARLIER_OF_GROUP, { ids: ['id-1', 'id-2'] })
       expect(result).toBe(2)
       expect(pubSubService.publish).toHaveBeenCalled()
     })
 
     it('ne devrait pas notifier si aucune ligne affectée', async () => {
-      repository.delete.mockResolvedValue({ affected: 0 } as never)
+      mockWriteQueryBuilder(0)
 
       const result = await service.delete('user-1', ['id-1'])
 
       expect(result).toBe(0)
       expect(pubSubService.publish).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('deleteExpired', () => {
+    it('devrait supprimer les notifications expirées et donner leur nombre', async () => {
+      const qb = mockWriteQueryBuilder(3)
+
+      await expect(service.deleteExpired()).resolves.toBe(3)
+
+      expect(qb.where).toHaveBeenCalledWith(EXPIRED)
     })
   })
 

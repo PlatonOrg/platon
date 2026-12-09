@@ -169,6 +169,54 @@ describe('NotificationService', () => {
       )
     })
 
+    it('shows a notification that arrives in place of the earlier one of its group', () => {
+      list(
+        '/api/v1/notifications?limit=2',
+        [
+          { ...sent('n2'), groupId: 'B' },
+          { ...sent('n1'), groupId: 'A' },
+        ],
+        2
+      )
+
+      change({ unreadCount: 2, notification: { ...sent('n3'), groupId: 'A' } })
+
+      expect(last().notifications.map(({ id }) => id)).toEqual(['n3', 'n2'])
+      expect(last().hasMore).toBe(false)
+    })
+
+    it('keeps the latest of a group among what arrived while the stream was closed', () => {
+      opened()
+      list('/api/v1/notifications?limit=2', [{ ...sent('n1'), groupId: 'A' }], 1)
+
+      opened()
+      list('/api/v1/notifications?limit=2', [{ ...sent('n2'), groupId: 'A' }], 1)
+
+      expect(last().notifications.map(({ id }) => id)).toEqual(['n2'])
+    })
+
+    it('adds a signal that arrives', () => {
+      list('/api/v1/notifications?limit=2', [sent('n1')], 1)
+
+      change({ unreadCount: 1, notification: { ...sent('s1'), signal: true } })
+
+      expect(last().notifications.map(({ id }) => id)).toEqual(['s1', 'n1'])
+    })
+
+    it('leaves the signals out when asked, from the pages and from what arrives', () => {
+      let shown: string[] = []
+      service
+        .paginate(2, { excludeSignals: true })
+        .subscribe(({ notifications }) => (shown = notifications.map(({ id }) => id)))
+      list('/api/v1/notifications?limit=2', [])
+      list('/api/v1/notifications?excludeSignals=true&limit=2', [sent('n1')], 1)
+
+      change({ unreadCount: 1, notification: { ...sent('s1'), signal: true } })
+      change({ unreadCount: 2, notification: sent('n2') })
+
+      expect(shown).toEqual(['n2', 'n1'])
+    })
+
     it('reads the first page again when the stream opens again, and shows first what arrived meanwhile', () => {
       opened()
       list('/api/v1/notifications?limit=2', [sent('n2'), sent('n1')], 2)

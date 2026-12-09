@@ -8,6 +8,7 @@ import {
   CorrectorRemovedNotification,
   COURSE_SIGNAL_NOTIFICATIONS,
   CourseMemberCreationNotification,
+  courseNotificationGroup,
   EXERCISE_CHANGES_NOTIFICATION,
   ExerciseChangesNotification,
   MODERATION_ACTIVITY_CHANGES_NOTIFICATION,
@@ -33,6 +34,7 @@ export class CourseNotificationService implements OnModuleInit {
 
   onModuleInit(): void {
     this.notificationService.declareSignals(...COURSE_SIGNAL_NOTIFICATIONS)
+    this.notificationService.declareGroups(courseNotificationGroup)
   }
 
   async notifyCourseMemberBeingCreated(members: CourseMemberView[]) {

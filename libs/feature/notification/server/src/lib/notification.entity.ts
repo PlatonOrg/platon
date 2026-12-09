@@ -2,8 +2,9 @@ import { BaseEntity, UserEntity } from '@platon/core/server'
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm'
 
 @Entity('Notifications')
+@Index('Notifications_user_id_created_at_idx', ['userId', 'createdAt'])
+@Index('Notifications_user_id_group_id_created_at_idx', ['userId', 'groupId', 'createdAt'])
 export class NotificationEntity extends BaseEntity {
-  @Index('Notifications_user_id_idx')
   @Column({ name: 'user_id' })
   userId!: string
 
@@ -17,4 +18,8 @@ export class NotificationEntity extends BaseEntity {
 
   @Column({ type: 'jsonb' })
   data!: Record<string, unknown>
+
+  /** Of the notifications of a person that share it, only the latest shows. */
+  @Column({ name: 'group_id', nullable: true, type: 'varchar' })
+  groupId?: string | null
 }

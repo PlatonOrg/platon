@@ -1,5 +1,5 @@
 import { Notification } from '@platon/feature/notification/common'
-import { isSignal, notificationView, unreadLabel } from './notifications.vm'
+import { notificationView, unreadLabel } from './notifications.vm'
 
 const ME = 'user-me'
 const createdAt = new Date(2026, 8, 28, 12, 30)
@@ -170,17 +170,17 @@ describe('notificationView', () => {
     expect(notificationView(notification(data, createdAt), ME)?.unread).toBe(false)
   })
 
-  it('has no view for a signal or an unknown type', () => {
-    expect(notificationView(notification({ type: 'EXERCISE-CHANGES', userId: 'u2', changes: {} }), ME)).toBeUndefined()
-    expect(notificationView(notification({ type: 'SOMETHING-NEW' }), ME)).toBeUndefined()
-  })
-})
+  it('has no view for a notification the server marks as a signal, whatever its type', () => {
+    const data = { type: 'CORRECTION-AVAILABLE', ...course }
 
-describe('isSignal', () => {
-  it('knows the notifications that drive a screen and that a person never reads', () => {
-    expect(isSignal(notification({ type: 'EXERCISE-CHANGES' }))).toBe(true)
-    expect(isSignal(notification({ type: 'MODERATION-ACTIVITY-CHANGES' }))).toBe(true)
-    expect(isSignal(notification({ type: 'CORRECTION-AVAILABLE', ...course }))).toBe(false)
+    expect(notificationView({ ...notification(data), signal: true }, ME)).toBeUndefined()
+    expect(notificationView({ ...notification(data), signal: false }, ME)?.title).toBe(
+      'La correction de TP 3 est disponible'
+    )
+  })
+
+  it('has no view for an unknown type', () => {
+    expect(notificationView(notification({ type: 'SOMETHING-NEW' }), ME)).toBeUndefined()
   })
 })
 

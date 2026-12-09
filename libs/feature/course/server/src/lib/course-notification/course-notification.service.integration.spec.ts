@@ -39,6 +39,7 @@ describe('CourseNotificationService (integration)', () => {
 
     await notifications.sendToUser(user.id, { type: 'EXERCISE-CHANGES', userId: 'u2', changes: {} })
     await notifications.sendToUser(user.id, { type: 'MODERATION-ACTIVITY-CHANGES', activity: {} })
+    await notifications.sendToUser(user.id, { type: 'SESSION-STATE-CHANGES', userId: 'u2', activityId: 'a1' })
     await notifications.sendToUser(user.id, { type: 'CORRECTION-AVAILABLE', courseId: 'c1', activityId: 'a1' })
 
     expect(await notifications.unreadCount(user.id)).toBe(1)

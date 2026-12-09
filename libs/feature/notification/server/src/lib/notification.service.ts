@@ -4,16 +4,21 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { DeleteWhereExpression, PubSubService, buildDeleteQuery } from '@platon/core/server'
 import { Notification, NotificationChange, NotificationFilters } from '@platon/feature/notification/common'
 import { Observable, concatMap, filter, startWith } from 'rxjs'
-import { EntityManager, In, IsNull, Repository, SelectQueryBuilder } from 'typeorm'
+import { EntityManager, IsNull, Repository, SelectQueryBuilder } from 'typeorm'
 import { NotificationEntity } from './notification.entity'
 import { NOTIFICATION_EXTRA_DATA, NotificationExtraDataProvider } from './notification.provider'
 import { ON_CHANGE_NOTIFICATIONS, OnChangeNotificationsPayload } from './notification.pubsub'
+import { EXPIRED, LATEST_OF_GROUP, WITH_EARLIER_OF_GROUP } from './notification.sql'
+
+/** The group of a notification, from its data; none for one that stands alone. */
+export type NotificationGroup = (data: object) => string | undefined
 
 @Injectable()
 export class NotificationService {
   protected readonly logger = new Logger(NotificationService.name)
   private readonly extraDataProviders: NotificationExtraDataProvider[] = []
   private readonly signals = new Set<string>()
+  private readonly groups: NotificationGroup[] = []
 
   constructor(
     @InjectRepository(NotificationEntity)
@@ -40,14 +45,28 @@ export class NotificationService {
     types.forEach((type) => this.signals.add(type))
   }
 
+  isSignal(notification: Notification<Record<string, unknown>>): boolean {
+    return this.signals.has(String(notification.data['type']))
+  }
+
+  /**
+   * Declares how a library groups the notifications it sends: of the notifications of one group, a
+   * person only sees, and counts as unread, the latest.
+   * @param group Gives the group of a notification of the library, nothing for any other.
+   */
+  declareGroups(group: NotificationGroup): void {
+    this.groups.push(group)
+  }
+
   async sendToUser<T extends object>(
     userId: string,
     data: T,
     entityManager?: EntityManager
   ): Promise<NotificationEntity> {
+    const groupId = this.groupOf(data)
     const newNotification = entityManager
-      ? await entityManager.save(entityManager.create(NotificationEntity, { userId, data }))
-      : await this.repository.save(this.repository.create({ userId, data }))
+      ? await entityManager.save(entityManager.create(NotificationEntity, { userId, data, groupId }))
+      : await this.repository.save(this.repository.create({ userId, data, groupId }))
 
     this.logger.log(`Sending notification to user ${userId}: ${newNotification.data['type']}`)
 
@@ -78,14 +97,18 @@ export class NotificationService {
     return query.getManyAndCount()
   }
 
+  /** Marks notifications as read, with the earlier ones of their groups. */
   async markAsRead(userId: string, ids: string[]): Promise<void> {
-    await this.repository.update(
-      {
-        userId,
-        id: In(ids),
-      },
-      { readAt: new Date() }
-    )
+    if (!ids.length) return
+
+    await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ readAt: new Date() })
+      .where('user_id = :userId', { userId })
+      .andWhere('read_at IS NULL')
+      .andWhere(WITH_EARLIER_OF_GROUP, { ids })
+      .execute()
 
     this.notifyUserAboutChanges(userId)
   }
@@ -101,8 +124,17 @@ export class NotificationService {
     this.notifyUserAboutChanges(userId)
   }
 
+  /** Deletes notifications, with the earlier ones of their groups; gives the number of rows deleted. */
   async delete(userId: string, ids: string[]): Promise<number> {
-    const result = await this.repository.delete({ userId, id: In(ids) })
+    if (!ids.length) return 0
+
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .from(NotificationEntity)
+      .where('user_id = :userId', { userId })
+      .andWhere(WITH_EARLIER_OF_GROUP, { ids })
+      .execute()
 
     const affected = result.affected || 0
     if (affected) {
@@ -140,7 +172,13 @@ export class NotificationService {
     return affected
   }
 
-  /** The unread notifications of the person, signals left out. */
+  /** Deletes the notifications of everyone older than what is kept; gives their number. */
+  async deleteExpired(): Promise<number> {
+    const result = await this.repository.createQueryBuilder().delete().from(NotificationEntity).where(EXPIRED).execute()
+    return result.affected || 0
+  }
+
+  /** The unread notifications of the person, one per group, signals left out. */
   async unreadCount(userId: string): Promise<number> {
     return this.whereOf(userId, { unread: true, excludeSignals: true }).getCount()
   }
@@ -150,7 +188,10 @@ export class NotificationService {
     userId: string,
     { unread, excludeSignals }: Pick<NotificationFilters, 'unread' | 'excludeSignals'>
   ): SelectQueryBuilder<NotificationEntity> {
-    const query = this.repository.createQueryBuilder('notification').where('user_id = :userId', { userId })
+    const query = this.repository
+      .createQueryBuilder('notification')
+      .where('user_id = :userId', { userId })
+      .andWhere(LATEST_OF_GROUP)
     if (unread) {
       query.andWhere('read_at IS NULL')
     }
@@ -184,6 +225,14 @@ export class NotificationService {
       if (provider.match(notification.data)) {
         return provider.provide(notification.data)
       }
+    }
+    return undefined
+  }
+
+  private groupOf(data: object): string | undefined {
+    for (const group of this.groups) {
+      const groupId = group(data)
+      if (groupId) return groupId
     }
     return undefined
   }
