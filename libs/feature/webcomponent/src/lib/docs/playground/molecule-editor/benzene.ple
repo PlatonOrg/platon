@@ -6,11 +6,10 @@ title = "Substituer le benzène"
 # la molécule de départ, que l'élève modifie
 molecule = :wc-molecule-editor
 molecule.value = "c1ccccc1"
-molecule.height = "320px"
 
 correction = :wc-molecule-editor
 correction.disabled = true
-correction.height = "220px"
+correction.height = "300px"
 
 builder == #!lang=py
 import random

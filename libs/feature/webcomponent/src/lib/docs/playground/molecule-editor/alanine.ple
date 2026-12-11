@@ -4,12 +4,11 @@ sandbox = "python"
 title = "La L-alanine"
 
 molecule = :wc-molecule-editor
-molecule.height = "320px"
 
 correction = :wc-molecule-editor
 correction.value = "N[C@@H](C)C(=O)O"
 correction.disabled = true
-correction.height = "220px"
+correction.height = "300px"
 
 statement ==
 Dessinez la **L-alanine**, c'est-à-dire l'(S)-alanine, sous sa forme neutre (non ionisée).

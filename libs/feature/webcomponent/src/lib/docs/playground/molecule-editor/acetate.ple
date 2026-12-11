@@ -4,7 +4,6 @@ sandbox = "python"
 title = "L'ion acétate"
 
 ion = :wc-molecule-editor
-ion.height = "320px"
 
 statement ==
 L'acide acétique $\mathrm{CH_3COOH}$ perd un proton dans l'eau. Dessinez l'**ion acétate** obtenu, avec sa charge.

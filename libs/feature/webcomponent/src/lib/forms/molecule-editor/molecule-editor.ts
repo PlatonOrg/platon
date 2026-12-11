@@ -54,8 +54,8 @@ export const MoleculeEditorComponentDefinition = defineWebComponent({
       },
       height: {
         type: 'string',
-        default: '400px',
-        description: "La hauteur de la zone de dessin (valeur CSS : '400px', '50vh').",
+        default: '480px',
+        description: "La hauteur de la zone de dessin (valeur CSS : '480px', '60vh').",
       },
       disabled: {
         type: 'boolean',

@@ -36,18 +36,8 @@ Le dessin ne s'utilise ni au clavier ni avec un lecteur d'écran. Le champ SMILE
 
 OpenChemLib (environ 340 ko compressés) n'est chargé que lorsqu'un éditeur de molécule s'affiche, par un import dynamique. Le reste de PLaTon ne le télécharge pas.
 
-### Choix de la bibliothèque
-
-| Bibliothèque              | Licence               | Points décisifs                                                                                                                |
-| ------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **OpenChemLib JS**        | BSD-3                 | maintenue, un seul module ES de 340 ko compressés, éditeur sans framework, lecture seule, SMILES, MOLfile et idcode canoniques |
-| Ketcher                   | Apache-2.0            | très complet, mais React, MUI et le moteur Indigo en WebAssembly : plusieurs mégaoctets                                        |
-| JSME                      | BSD                   | plus publié depuis avril 2024, paquet GWT chargé par une balise `<script>`                                                     |
-| Kekule.js                 | MIT                   | très lourd, peu actif                                                                                                          |
-| ChemDoodle Web Components | GPL v3 ou commerciale | utilisée par le plugin Moodle molsimilarity, mais la GPL imposerait sa licence à PLaTon, distribué sous CeCILL-B               |
-
-MolView (molview.org) n'est pas une bibliothèque : son code n'est plus libre, et son intégration en iframe n'affiche qu'une vue 3D sans rendre la molécule dessinée.
-
 ### Hauteur
 
-`height` règle la hauteur de la zone de dessin (`400px` par défaut). La largeur suit celle de l'exercice.
+`height` règle la hauteur de la zone de dessin (`480px` par défaut). La largeur suit celle de l'exercice. Sous `480px`, le bas de la barre d'outils (les derniers éléments) est masqué : réservez une hauteur plus petite à l'affichage en lecture seule, qui n'a pas de barre d'outils.
+
+L'éditeur est affiché agrandi (outils, atomes et liaisons), un peu moins sur un écran étroit, pour rester lisible et facile à toucher.

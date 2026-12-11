@@ -9,7 +9,7 @@ molecule = :wc-molecule-editor
 correction = :wc-molecule-editor
 correction.value = "CCO"
 correction.disabled = true
-correction.height = "220px"
+correction.height = "300px"
 
 statement ==
 Dessinez la molécule d'**éthanol**, de formule brute $\mathrm{C_2H_6O}$.

@@ -21,9 +21,12 @@ class FakeCanvasEditor {
   molecule: Molecule = new OCL.Molecule(0, 0)
   listener?: OnChangeListenerCallback
   isDestroyed = false
+  /** Whether its element was enlarged when the editor measured it, at its creation. */
+  readonly createdScaled: boolean
 
   constructor(readonly element: HTMLElement, readonly options: CanvasEditorOptions = {}) {
     FakeCanvasEditor.instances.push(this)
+    this.createdScaled = element.classList.contains('scaled')
   }
 
   setMolecule(molecule: Molecule) {
@@ -110,9 +113,12 @@ describe('MoleculeEditorComponent', () => {
     it('draws in its own element, editable', async () => {
       await setup()
       expect(FakeCanvasEditor.instances).toHaveLength(1)
-      expect(editor().element).toBe(query('.canvas'))
+      expect(editor().element).toBe(query('.stage'))
+      expect(editor().createdScaled).toBe(false)
+      expect(query('.stage')?.classList).toContain('scaled')
       expect(editor().options.readOnly).toBe(false)
       expect(query('.canvas')?.getAttribute('aria-label')).toBe('Éditeur de molécule')
+      expect(text('.guide summary')).toBe('Comment dessiner ?')
     })
 
     it('tells the learner when the library cannot be loaded', async () => {
@@ -254,6 +260,7 @@ describe('MoleculeEditorComponent', () => {
       expect(editor().options.readOnly).toBe(true)
       expect(field().readOnly).toBe(true)
       expect(query('.help')).toBeNull()
+      expect(query('.guide')).toBeNull()
       const canvas = query('.canvas') as HTMLElement
       expect(canvas.getAttribute('role')).toBe('img')
       expect(canvas.getAttribute('aria-label')).toBe('Molécule C2H6O, SMILES CCO')
@@ -274,6 +281,7 @@ describe('MoleculeEditorComponent', () => {
       expect(first.isDestroyed).toBe(true)
       expect(editor()).not.toBe(first)
       expect(editor().options.readOnly).toBe(true)
+      expect(editor().createdScaled).toBe(false)
       expect(editor().molecule.toIsomericSmiles()).toBe('CCO')
     })
   })

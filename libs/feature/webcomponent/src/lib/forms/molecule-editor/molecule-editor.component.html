@@ -1,14 +1,15 @@
 <div class="molecule-editor" [class.disabled]="state.disabled">
-  <!-- OpenChemLib draws in this element: Angular never renders anything into it -->
   <div
-    #canvas
     class="canvas"
     translate="no"
     [style.height]="state.height"
     [attr.role]="state.disabled ? 'img' : 'group'"
     [attr.aria-label]="state.disabled ? label : 'Éditeur de molécule'"
     [attr.aria-describedby]="state.disabled ? null : state.textInput ? helpId + ' ' + keyboardHelpId : helpId"
-  ></div>
+  >
+    <!-- OpenChemLib draws in this element, enlarged by the style: Angular never renders anything into it -->
+    <div #canvas class="stage"></div>
+  </div>
 
   @if (status === 'loading') {
   <p class="status" role="status">Chargement de l'éditeur de molécules…</p>
@@ -57,6 +58,20 @@
   <p class="help" [id]="keyboardHelpId">
     Au clavier, saisissez la molécule en SMILES dans le champ, puis validez avec Entrée.
   </p>
+  } @if (!state.disabled) {
+  <details class="guide">
+    <summary>Comment dessiner ?</summary>
+    <ul>
+      <li><strong>Liaison</strong> : choisissez le trait, puis tracez d'un atome à l'autre ou depuis le vide.</li>
+      <li><strong>Liaison double ou triple</strong> : avec le trait, cliquez de nouveau sur la liaison.</li>
+      <li><strong>Cycle</strong> : choisissez un cycle, puis cliquez dans le vide, sur un atome ou sur une liaison.</li>
+      <li><strong>Hétéroatome</strong> : choisissez N, O, S…, puis cliquez sur l'atome à remplacer.</li>
+      <li><strong>Charge</strong> : choisissez + ou −, puis cliquez sur l'atome.</li>
+      <li>
+        <strong>Effacer</strong> : la gomme efface ce que vous cliquez, la croix rouge efface tout, la flèche annule.
+      </li>
+    </ul>
+  </details>
   }
 
   <p class="message" [id]="messageId" aria-live="polite" [class.error]="!!message">{{ message }}</p>

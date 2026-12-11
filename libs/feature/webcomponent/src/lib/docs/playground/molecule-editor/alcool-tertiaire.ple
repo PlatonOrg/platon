@@ -4,12 +4,11 @@ sandbox = "python"
 title = "Un alcool tertiaire de formule C4H10O"
 
 molecule = :wc-molecule-editor
-molecule.height = "320px"
 
 correction = :wc-molecule-editor
 correction.value = "CC(C)(C)O"
 correction.disabled = true
-correction.height = "200px"
+correction.height = "300px"
 
 statement ==
 Plusieurs molécules ont pour formule brute $\mathrm{C_4H_{10}O}$ : des alcools et des éthers.

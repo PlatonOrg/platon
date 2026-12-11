@@ -113,7 +113,12 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
       this.destroyEditor()
     }
     if (!this.editor) {
-      this.editor = new this.ocl.CanvasEditor(this.canvas.nativeElement, { readOnly })
+      const stage = this.canvas.nativeElement
+      // the editor centers the molecule on the size it measures when created: measured while enlarged, the
+      // molecule would land off center, so the stage is enlarged only once the editor exists
+      stage.classList.remove('scaled')
+      this.editor = new this.ocl.CanvasEditor(stage, { readOnly })
+      stage.classList.add('scaled')
       this.editorReadOnly = readOnly
       this.editor.setOnChangeListener((event) => this.onEditorChange(event))
       this.shownValue = undefined
