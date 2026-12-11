@@ -5,7 +5,8 @@ export interface MoleculeEditorState extends IWebComponent {
   smiles: string
   idcode: string
   formula: string
-  textInput: boolean
+  showFormula: boolean
+  showSmiles: boolean
   height: string
   disabled: boolean
 }
@@ -46,11 +47,17 @@ export const MoleculeEditorComponentDefinition = defineWebComponent({
         readOnly: true,
         description: 'La formule brute de la molécule (C2H6O).',
       },
-      textInput: {
+      showFormula: {
         type: 'boolean',
         default: true,
         description:
-          'Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier.',
+          "Afficher la formule brute du dessin. À masquer quand l'exercice demande de la trouver : l'état la transmet toujours au grader.",
+      },
+      showSmiles: {
+        type: 'boolean',
+        default: true,
+        description:
+          "Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier. À masquer quand l'exercice demande d'écrire le SMILES : l'état le transmet toujours au grader.",
       },
       height: {
         type: 'string',

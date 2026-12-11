@@ -1,11 +1,45 @@
 <div class="molecule-editor" [class.disabled]="state.disabled">
+  @if (!state.disabled) {
+  <div class="actions" role="toolbar" aria-label="Historique du dessin">
+    <button
+      mat-stroked-button
+      type="button"
+      title="Annuler (Ctrl+Z)"
+      [disabled]="status !== 'ready' || !history.canUndo"
+      (click)="undo()"
+    >
+      <mat-icon>undo</mat-icon>
+      Annuler
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      title="Rétablir (Ctrl+Y)"
+      [disabled]="status !== 'ready' || !history.canRedo"
+      (click)="redo()"
+    >
+      <mat-icon>redo</mat-icon>
+      Rétablir
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      title="Revenir à la molécule de départ"
+      [disabled]="status !== 'ready' || !history.canRestart"
+      (click)="restart()"
+    >
+      <mat-icon>restart_alt</mat-icon>
+      Recommencer
+    </button>
+  </div>
+  }
   <div
     class="canvas"
     translate="no"
     [style.height]="state.height"
     [attr.role]="state.disabled ? 'img' : 'group'"
     [attr.aria-label]="state.disabled ? label : 'Éditeur de molécule'"
-    [attr.aria-describedby]="state.disabled ? null : state.textInput ? helpId + ' ' + keyboardHelpId : helpId"
+    [attr.aria-describedby]="state.disabled ? null : state.showSmiles ? helpId + ' ' + keyboardHelpId : helpId"
   >
     <!-- OpenChemLib draws in this element, enlarged by the style: Angular never renders anything into it -->
     <div #canvas class="stage"></div>
@@ -18,7 +52,7 @@
   }
 
   <div class="details">
-    @if (formula.length) {
+    @if (state.showFormula && formula.length) {
     <p class="formula">
       <span class="label">Formule brute</span>
       <span class="value" translate="no">
@@ -28,7 +62,7 @@
         >} } }
       </span>
     </p>
-    } @if (state.textInput) {
+    } @if (state.showSmiles) {
     <label class="smiles">
       <span class="label">SMILES</span>
       <input
@@ -54,7 +88,7 @@
   <p class="help" [id]="helpId">
     Dessinez à la souris ou au doigt : choisissez un outil à gauche, puis cliquez ou touchez la zone de dessin.
   </p>
-  } @if (!state.disabled && state.textInput) {
+  } @if (!state.disabled && state.showSmiles) {
   <p class="help" [id]="keyboardHelpId">
     Au clavier, saisissez la molécule en SMILES dans le champ, puis validez avec Entrée.
   </p>
@@ -68,7 +102,8 @@
       <li><strong>Hétéroatome</strong> : choisissez N, O, S…, puis cliquez sur l'atome à remplacer.</li>
       <li><strong>Charge</strong> : choisissez + ou −, puis cliquez sur l'atome.</li>
       <li>
-        <strong>Effacer</strong> : la gomme efface ce que vous cliquez, la croix rouge efface tout, la flèche annule.
+        <strong>Effacer</strong> : la gomme efface ce que vous cliquez, la croix rouge efface tout. « Annuler » revient
+        en arrière autant de fois que nécessaire, « Recommencer » rend la molécule de départ.
       </li>
     </ul>
   </details>

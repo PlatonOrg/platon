@@ -12,11 +12,14 @@ import {
   ViewChild,
   inject,
 } from '@angular/core'
+import { MatButtonModule } from '@angular/material/button'
+import { MatIconModule } from '@angular/material/icon'
 import type { CanvasEditor, Molecule, OnChangeEvent } from 'openchemlib'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { WebComponent, WebComponentHooks } from '../../web-component'
 import { WebComponentChangeDetectorService } from '../../web-component-change-detector.service'
 import { MoleculeEditorComponentDefinition, type MoleculeEditorState } from './molecule-editor'
+import { MoleculeHistory } from './molecule-editor.history'
 import { loadOpenChemLib, type OpenChemLib } from './molecule-editor.loader'
 import {
   describeMolecule,
@@ -34,7 +37,7 @@ let nextId = 0
   templateUrl: 'molecule-editor.component.html',
   styleUrls: ['molecule-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BaseModule],
+  imports: [BaseModule, MatButtonModule, MatIconModule],
 })
 @WebComponent(MoleculeEditorComponentDefinition)
 export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebComponentHooks<MoleculeEditorState> {
@@ -56,6 +59,7 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
   protected formula: FormulaPart[] = []
   /** The name of the drawing when it is read-only. */
   protected label = moleculeLabel({ formula: '', smiles: '' })
+  protected readonly history = new MoleculeHistory()
 
   private ocl?: OpenChemLib
   private editor?: CanvasEditor
@@ -65,6 +69,8 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
   private shownValue?: string
 
   async ngAfterViewInit(): Promise<void> {
+    // caught before the editor of OpenChemLib, whose own undo only goes back one step
+    this.canvas.nativeElement.addEventListener('keydown', (event) => this.onKey(event), { capture: true })
     try {
       this.ocl = await loadOpenChemLib()
     } catch (error) {
@@ -105,6 +111,19 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     await this.answer(molecule)
   }
 
+  protected undo(): void {
+    this.restore(this.history.undo())
+  }
+
+  protected redo(): void {
+    this.restore(this.history.redo())
+  }
+
+  /** Back to the molecule given by the exercise (or to an empty drawing), as a step the learner can undo. */
+  protected restart(): void {
+    if (this.history.canRestart) this.restore(this.history.restart())
+  }
+
   /** Creates the editor (again when `disabled` changes: read-only is an option of its creation) and loads `value`. */
   private sync(): void {
     if (!this.ocl || this.destroyed) return
@@ -142,6 +161,7 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     this.editor?.setMolecule(molecule ?? new ocl.Molecule(0, 0))
     this.shownValue = value
     const description = describeMolecule(molecule)
+    this.history.reset(description.molfile)
     this.show(description)
     this.state.smiles = description.smiles
     this.state.idcode = description.idcode
@@ -154,9 +174,33 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     void this.answer(this.editor.getMolecule())
   }
 
-  /** Writes the molecule of the learner in the state at once: the player reads it as soon as they submit. */
-  private async answer(molecule: Molecule): Promise<void> {
+  /** Shows a drawing of the history again, and answers it. */
+  private restore(entry: string | undefined): void {
+    if (entry === undefined || !this.ocl || !this.editor || this.state.disabled) return
+    const molecule = entry ? this.ocl.Molecule.fromMolfile(entry) : new this.ocl.Molecule(0, 0)
+    this.message = ''
+    this.editor.setMolecule(molecule)
+    void this.answer(molecule, false)
+  }
+
+  /** Ctrl+Z (Cmd+Z) undoes, Ctrl+Y or Ctrl+Shift+Z redoes, in the history of the component. */
+  private onKey(event: KeyboardEvent): void {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || this.state.disabled) return
+    const key = event.key.toLowerCase()
+    if (key === 'z' && !event.shiftKey) this.undo()
+    else if (key === 'y' || (key === 'z' && event.shiftKey)) this.redo()
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  /**
+   * Writes the molecule of the learner in the state at once: the player reads it as soon as they submit.
+   * `record` adds it to the history, unless it comes from the history.
+   */
+  private async answer(molecule: Molecule, record = true): Promise<void> {
     const description = describeMolecule(molecule)
+    if (record) this.history.record(description.molfile)
     this.show(description)
     this.shownValue = description.molfile
     await this.changeDetector.ignore(this, () => {

@@ -1,3 +1,5 @@
+import { MatButtonModule } from '@angular/material/button'
+import { MatIconModule } from '@angular/material/icon'
 import { Component, EventEmitter, Input, Output } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
 import * as OCL from 'openchemlib'
@@ -71,7 +73,9 @@ describe('MoleculeEditorComponent', () => {
 
   async function setup(state: Partial<MoleculeEditorState> = {}) {
     await TestBed.configureTestingModule({ imports: [MoleculeEditorComponent] })
-      .overrideComponent(MoleculeEditorComponent, { set: { imports: [BaseStubComponent] } })
+      .overrideComponent(MoleculeEditorComponent, {
+        set: { imports: [BaseStubComponent, MatButtonModule, MatIconModule] },
+      })
       .compileComponents()
     fixture = TestBed.createComponent(MoleculeEditorComponent)
     // the setter of the web component only replaces the given properties: the others keep their default
@@ -245,12 +249,131 @@ describe('MoleculeEditorComponent', () => {
       expect(text('.message')).toBe('')
     })
 
-    it('is hidden when textInput is false', async () => {
-      await setup({ textInput: false })
+    it('is hidden when showSmiles is false, and still answered', async () => {
+      await setup({ showSmiles: false })
+      editor().draw('CCO')
+      await stable()
+      expect(state().smiles).toBe('CCO')
       expect(query('.smiles')).toBeNull()
       expect(text('.help')).toBe(
         'Dessinez à la souris ou au doigt : choisissez un outil à gauche, puis cliquez ou touchez la zone de dessin.'
       )
+    })
+  })
+
+  describe('formula', () => {
+    it('is hidden when showFormula is false, and still answered', async () => {
+      await setup({ value: 'CCO', showFormula: false })
+      expect(query('.formula')).toBeNull()
+      expect(state().formula).toBe('C2H6O')
+    })
+  })
+
+  describe('history', () => {
+    const button = (label: string) =>
+      [...fixture.nativeElement.querySelectorAll('.actions button')].find((b: HTMLButtonElement) =>
+        b.textContent?.trim().endsWith(label)
+      ) as HTMLButtonElement
+    const click = async (label: string) => {
+      button(label).click()
+      await stable()
+    }
+    const shown = () => editor().molecule.toIsomericSmiles()
+    const press = async (key: string, options: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true, ...options })
+      query('.stage')?.dispatchEvent(event)
+      await stable()
+      return event
+    }
+
+    it('undoes every drawing back to the molecule given by the exercise, then redoes them', async () => {
+      await setup({ value: 'C' })
+      expect(button('Annuler').disabled).toBe(true)
+      for (const smiles of ['CC', 'CCC', 'CCCO']) {
+        editor().draw(smiles)
+        await stable()
+      }
+
+      await click('Annuler')
+      await click('Annuler')
+      expect(shown()).toBe('CC')
+      expect(state()).toMatchObject({ smiles: 'CC', formula: 'C2H6', isFilled: true })
+      await click('Annuler')
+      expect(shown()).toBe('C')
+      expect(button('Annuler').disabled).toBe(true)
+
+      await click('Rétablir')
+      await click('Rétablir')
+      await click('Rétablir')
+      expect(shown()).toBe('CCCO')
+      expect(state().smiles).toBe('CCCO')
+      expect(button('Rétablir').disabled).toBe(true)
+    })
+
+    it('undoes back to an empty drawing, which is not filled', async () => {
+      await setup()
+      editor().draw('CC')
+      await stable()
+      await click('Annuler')
+      expect(editor().molecule.getAllAtoms()).toBe(0)
+      expect(state()).toMatchObject({ value: '', smiles: '', isFilled: false })
+    })
+
+    it('records a molecule typed as a SMILES', async () => {
+      await setup()
+      await typeSmiles('CCN')
+      editor().draw('CCNC')
+      await stable()
+      await click('Annuler')
+      expect(shown()).toBe('CCN')
+      expect(field().value).toBe('CCN')
+    })
+
+    it('restarts from the molecule given by the exercise, as a step that can be undone', async () => {
+      await setup({ value: 'c1ccccc1' })
+      expect(button('Recommencer').disabled).toBe(true)
+      editor().draw('Oc1ccccc1')
+      await stable()
+
+      await click('Recommencer')
+      expect(shown()).toBe('c1ccccc1')
+      expect(button('Recommencer').disabled).toBe(true)
+      await click('Annuler')
+      expect(shown()).toBe('Oc1ccccc1')
+    })
+
+    it('starts over when the exercise gives another molecule', async () => {
+      await setup({ value: 'CCO' })
+      editor().draw('CCOC')
+      await stable()
+      await updateState({ value: 'c1ccccc1' })
+      expect(button('Annuler').disabled).toBe(true)
+    })
+
+    it('undoes with Ctrl+Z and redoes with Ctrl+Y or Ctrl+Shift+Z, before the editor sees the keys', async () => {
+      await setup()
+      editor().draw('CC')
+      await stable()
+      editor().draw('CCC')
+      await stable()
+
+      const undo = await press('z')
+      expect(shown()).toBe('CC')
+      expect(undo.defaultPrevented).toBe(true)
+      await press('z', { ctrlKey: false, metaKey: true })
+      expect(editor().molecule.getAllAtoms()).toBe(0)
+      await press('y')
+      expect(shown()).toBe('CC')
+      await press('Z', { shiftKey: true })
+      expect(shown()).toBe('CCC')
+      expect((await press('a')).defaultPrevented).toBe(false)
+    })
+
+    it('is not offered read-only', async () => {
+      await setup({ value: 'CCO', disabled: true })
+      expect(query('.actions')).toBeNull()
+      await press('z')
+      expect(shown()).toBe('CCO')
     })
   })
 

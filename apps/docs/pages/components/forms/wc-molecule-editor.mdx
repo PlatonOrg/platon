@@ -45,9 +45,17 @@ Les formes canoniques sont calculées dans le navigateur, comme toute réponse :
 
 `value` peut donner une molécule de départ, en SMILES (`CC(=O)O`) ou en MOLfile : l'élève la complète ou la modifie. Avec `disabled: true`, l'éditeur affiche la molécule sans barre d'outils et le champ SMILES passe en lecture seule : c'est la forme à utiliser pour montrer la molécule attendue dans la solution ou dans un énoncé.
 
+### Masquer la formule brute ou le SMILES
+
+Sous le dessin, la formule brute et le SMILES suivent chaque modification. Quand ils donneraient la réponse, masquez-les : `showFormula: false` si l'exercice demande la formule brute, `showSmiles: false` s'il demande le SMILES. Le composant les transmet toujours au grader dans `formula` et `smiles`.
+
+### Annuler, rétablir, recommencer
+
+Au-dessus du dessin, « Annuler » revient en arrière d'autant d'étapes que nécessaire, jusqu'à la molécule de départ, et « Rétablir » refait ce qui a été annulé. « Recommencer » rend la molécule de départ donnée par `value` (ou un dessin vide), et s'annule lui-même. Au clavier, dans la zone de dessin : Ctrl+Z (Cmd+Z) annule, Ctrl+Y ou Ctrl+Maj+Z rétablit. La flèche de la barre d'outils d'OpenChemLib, elle, n'annule que la dernière action.
+
 ### Accessibilité
 
-Le dessin ne s'utilise ni au clavier ni avec un lecteur d'écran. Le champ SMILES, affiché par défaut, en est l'alternative : il suit le dessin, et un SMILES saisi puis validé avec Entrée remplace le dessin. `textInput: false` le masque, par exemple quand l'exercice porte sur l'écriture du SMILES lui-même.
+Le dessin ne s'utilise ni au clavier ni avec un lecteur d'écran. Le champ SMILES, affiché par défaut, en est l'alternative : il suit le dessin, et un SMILES saisi puis validé avec Entrée remplace le dessin. `showSmiles: false` le masque : réservez-le aux exercices qui portent sur l'écriture du SMILES lui-même, car l'élève perd alors cette alternative.
 
 ### Chargement
 
@@ -126,10 +134,15 @@ L'éditeur est affiché agrandi (outils, atomes et liaisons), un peu moins sur u
       "readOnly": true,
       "description": "La formule brute de la molécule (C2H6O)."
     },
-    "textInput": {
+    "showFormula": {
       "type": "boolean",
       "default": true,
-      "description": "Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier."
+      "description": "Afficher la formule brute du dessin. À masquer quand l'exercice demande de la trouver : l'état la transmet toujours au grader."
+    },
+    "showSmiles": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier. À masquer quand l'exercice demande d'écrire le SMILES : l'état le transmet toujours au grader."
     },
     "height": {
       "type": "string",
@@ -174,10 +187,15 @@ L'éditeur est affiché agrandi (outils, atomes et liaisons), un peu moins sur u
       "readOnly": true,
       "description": "La formule brute de la molécule (C2H6O)."
     },
-    "textInput": {
+    "showFormula": {
       "type": "boolean",
       "default": true,
-      "description": "Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier."
+      "description": "Afficher la formule brute du dessin. À masquer quand l'exercice demande de la trouver : l'état la transmet toujours au grader."
+    },
+    "showSmiles": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier. À masquer quand l'exercice demande d'écrire le SMILES : l'état le transmet toujours au grader."
     },
     "height": {
       "type": "string",

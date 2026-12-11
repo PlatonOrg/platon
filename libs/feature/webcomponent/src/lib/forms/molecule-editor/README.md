@@ -28,6 +28,9 @@ cost of its weight.
   its size with a `ResizeObserver`, both in the untransformed coordinates, so clicks stay on target. The
   bitmap is slightly upscaled.
 - Read-only is an option of the constructor: the editor is created again when `disabled` changes.
+- Its own undo goes back one step only. The component keeps its own history of MOLfiles
+  (`molecule-editor.history.ts`), behind its buttons and Ctrl+Z, caught before the editor sees the keys. The
+  editor fires one change per gesture, so each action is one step.
 - The editor writes its labels in English, such as "this enantiomer" under a chiral molecule, with no
   option to translate them.
 - The package is ES modules only: Jest transpiles it with `@swc/jest` (see `jest.config.ts` of the library).

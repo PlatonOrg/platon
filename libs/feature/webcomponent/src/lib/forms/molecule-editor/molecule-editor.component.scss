@@ -9,6 +9,12 @@
   gap: 0.75rem;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .canvas {
   // OpenChemLib sizes its toolbar and its bonds in fixed pixels, too small to read and to touch: the stage is
   // enlarged as a whole, and its pointer events keep landing on the right tool and atom
