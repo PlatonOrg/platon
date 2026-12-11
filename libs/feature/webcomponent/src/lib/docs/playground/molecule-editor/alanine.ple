@@ -25,7 +25,8 @@ grader == #!lang=py
 L_ALANINE = "gGX`BDdwMUM@@"
 D_ALANINE = "gGX`BDdwMUL`@"
 SANS_STEREO = "gGX`BDdwMT@@"
-ZWITTERIONS = ("gGX`bDnLiMsUSP@", "gGX`bDnLiMsU@@")
+# la forme ionisée (zwitterion), en L, en D et sans stéréochimie
+ZWITTERIONS = ("gGX`bDnLiMsUSP@", "gGX`bDnLiMsUSH@", "gGX`bDnLiMsU@@")
 
 idcode = molecule.get("idcode")
 if not molecule.get("isFilled"):
@@ -48,7 +49,17 @@ elif idcode == SANS_STEREO:
     }
 elif idcode in ZWITTERIONS:
     grade = 0
-    feedback = {"type": "error", "content": "C'est la forme ionisée (zwitterion) : dessinez la forme neutre."}
+    feedback = {
+        "type": "error",
+        "content": "C'est l'alanine sous sa forme ionisée (zwitterion) : dessinez la forme neutre, sans charge.",
+    }
+elif "^" in (molecule.get("formula") or ""):
+    # un cation (NH3+) ou un anion (COO-) : la formule brute porte la charge
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "Votre molécule porte une charge (" + molecule.get("formula") + ") : dessinez la forme neutre.",
+    }
 elif molecule.get("formula") == "C3H7NO2":
     grade = 0
     feedback = {"type": "error", "content": "La formule brute est la bonne, mais ce n'est pas l'alanine."}

@@ -50,6 +50,14 @@ def classe(molfile):
 if not molecule.get("isFilled"):
     grade = -2  # une note négative ne compte pas la soumission comme une tentative
     feedback = {"type": "warning", "content": "Dessinez une molécule avant de valider."}
+elif "." in (molecule.get("smiles") or ""):
+    # plusieurs morceaux (un cyclobutane et une molécule d'eau ont ensemble la formule C4H10O) : classe() suppose
+    # un oxygène lié à un carbone
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "Votre dessin compte plusieurs molécules séparées : dessinez une seule molécule, d'un seul tenant.",
+    }
 elif molecule.get("formula") != "C4H10O":
     grade = 0
     feedback = {
