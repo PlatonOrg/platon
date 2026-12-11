@@ -1,7 +1,7 @@
 import { Controller, Get, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
-import { ListResponse } from '@platon/core/common'
-import { IRequest, Mapper, UUIDParam } from '@platon/core/server'
+import { ListResponse, UserRoles } from '@platon/core/common'
+import { IRequest, Mapper, Roles, UUIDParam } from '@platon/core/server'
 import { ActivityMemberService } from './activity-member.service'
 import { ActivityMemberViewDTO } from './activity-member-view.dto'
 import { CoursePermissionsService } from '../permissions/permissions.service'
@@ -15,6 +15,7 @@ export class ActivityMemberController {
     private readonly permissionsService: CoursePermissionsService
   ) {}
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Get()
   async search(
     @Req() req: IRequest,

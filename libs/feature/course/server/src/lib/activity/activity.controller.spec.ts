@@ -210,18 +210,27 @@ describe('ActivityController', () => {
     expect(activityService.updateActivitesOrder).toHaveBeenCalledWith('course-1', ['a1', 'a2'])
   })
 
-  it('update devrait déléguer avec un guard de permission écriture', async () => {
+  it("update devrait vérifier une seule fois la permission d'écriture puis déléguer", async () => {
     activityService.update.mockResolvedValue({ id: 'a1' } as ActivityEntity)
 
-    await controller.update(req, 'course-1', 'activity-1', {} as never)
+    await controller.update(req, 'course-1', 'activity-1', { graded: true } as never)
 
+    expect(permissionsService.ensureActivityWritePermission).toHaveBeenCalledTimes(1)
     expect(permissionsService.ensureActivityWritePermission).toHaveBeenCalledWith('activity-1', req)
-    expect(activityService.update).toHaveBeenCalledWith(
-      'course-1',
-      'activity-1',
-      expect.anything(),
-      expect.any(Function)
+    expect(activityService.update).toHaveBeenCalledWith('course-1', 'activity-1', { graded: true })
+  })
+
+  it("update devrait refuser avant de lire le corps si l'utilisateur ne peut pas modifier l'activité", async () => {
+    permissionsService.ensureActivityWritePermission.mockRejectedValue(
+      new ForbiddenResponse('You cannot modify this activity')
     )
+
+    await expect(controller.update(req, 'course-1', 'activity-1', {} as never)).rejects.toBeInstanceOf(
+      ForbiddenResponse
+    )
+
+    expect(activityService.fromInput).not.toHaveBeenCalled()
+    expect(activityService.update).not.toHaveBeenCalled()
   })
 
   it('reload devrait déléguer avec un guard de permission écriture', async () => {

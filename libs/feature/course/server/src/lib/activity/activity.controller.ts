@@ -39,6 +39,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Get('/colors')
   async getCourseColors(
     @Req() req: IRequest,
@@ -73,6 +74,7 @@ export class ActivityController {
       .forEach((resource) => delete (resource as { code?: string }).code)
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Post()
   async create(
     @Req() req: IRequest,
@@ -90,6 +92,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Post('/batch')
   async createActivities(
     @Req() req: IRequest,
@@ -113,6 +116,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Patch('/change-order')
   async changeOrder(
     @Req() req: IRequest,
@@ -124,6 +128,7 @@ export class ActivityController {
     return new NoContentResponse()
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Patch('/:activityId')
   async update(
     @Req() req: IRequest,
@@ -131,11 +136,10 @@ export class ActivityController {
     @UUIDParam('activityId') activityId: string,
     @Body() input: UpdateCourseActivityDTO
   ): Promise<ItemResponse<ActivityDTO>> {
+    // Checked before `fromInput`, which compiles the resource the body names.
     await this.permissionsService.ensureActivityWritePermission(activityId, req)
     const changes = await this.activityService.fromInput(input)
-    const activity = await this.activityService.update(courseId, activityId, { ...changes }, (activity) =>
-      this.permissionsService.ensureActivityWritePermission(activity, req)
-    )
+    const activity = await this.activityService.update(courseId, activityId, { ...changes })
     return new ItemResponse({
       resource: Mapper.map(activity, ActivityDTO),
     })
@@ -170,6 +174,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Delete('/:activityId')
   async delete(
     @Req() req: IRequest,
@@ -182,6 +187,7 @@ export class ActivityController {
     return new NoContentResponse()
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Post('/:activityId/close')
   async close(
     @Req() req: IRequest,
@@ -196,6 +202,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Post('/:activityId/reopen')
   async reopen(
     @Req() req: IRequest,
@@ -210,6 +217,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Post('/:activityId/regenerate-code')
   async regenerateCode(
     @Req() req: IRequest,
@@ -224,6 +232,7 @@ export class ActivityController {
     })
   }
 
+  @Roles(UserRoles.teacher, UserRoles.admin)
   @Patch('/:activityId/restrictions')
   async updateRestrictions(
     @Req() req: IRequest,
