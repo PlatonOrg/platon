@@ -7,7 +7,7 @@ ion = :wc-molecule-editor
 ion.height = "320px"
 
 statement ==
-L'acide acétique $CH_3COOH$ perd un proton dans l'eau. Dessinez l'**ion acétate** obtenu, avec sa charge.
+L'acide acétique $\mathrm{CH_3COOH}$ perd un proton dans l'eau. Dessinez l'**ion acétate** obtenu, avec sa charge.
 
 Pour placer une charge, choisissez l'outil « + » ou « − » de la barre d'outils, puis touchez l'atome. Vous pouvez aussi écrire la molécule en SMILES dans le champ sous le dessin : une charge s'écrit entre crochets, `[O-]`.
 ==
@@ -26,10 +26,10 @@ if not ion.get("isFilled"):
     feedback = {"type": "warning", "content": "Dessinez l'ion avant de valider."}
 elif ion.get("idcode") == ATTENDU_IDCODE:
     grade = 100
-    feedback = {"type": "success", "content": "Bravo : $CH_3COO^-$, la charge négative est portée par un oxygène."}
+    feedback = {"type": "success", "content": "Bravo : $\\mathrm{CH_3COO^-}$, la charge négative est portée par un oxygène."}
 elif ion.get("idcode") == ACIDE_IDCODE:
     grade = 0
-    feedback = {"type": "error", "content": "C'est l'acide acétique : l'ion a perdu le proton du groupe $-OH$."}
+    feedback = {"type": "error", "content": "C'est l'acide acétique : l'ion a perdu le proton du groupe $\\mathrm{-OH}$."}
 elif "^" not in (ion.get("formula") or ""):
     grade = 0
     feedback = {"type": "error", "content": "Votre molécule n'est pas chargée : un ion porte une charge."}

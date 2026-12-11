@@ -1,0 +1,65 @@
+# Stéréochimie : l'idcode distingue les deux énantiomères, et une molécule dessinée sans coin
+sandbox = "python"
+
+title = "La L-alanine"
+
+molecule = :wc-molecule-editor
+molecule.height = "320px"
+
+correction = :wc-molecule-editor
+correction.value = "N[C@@H](C)C(=O)O"
+correction.disabled = true
+correction.height = "220px"
+
+statement ==
+Dessinez la **L-alanine**, c'est-à-dire l'(S)-alanine, sous sa forme neutre (non ionisée).
+
+Le carbone asymétrique se représente avec une liaison en coin : choisissez l'outil des liaisons en coin (plein ou hachuré) dans la barre d'outils, puis tracez la liaison depuis le carbone asymétrique.
+==
+
+form ==
+{{ molecule }}
+==
+
+grader == #!lang=py
+# idcodes OpenChemLib : la configuration du carbone asymétrique en fait partie
+L_ALANINE = "gGX`BDdwMUM@@"
+D_ALANINE = "gGX`BDdwMUL`@"
+SANS_STEREO = "gGX`BDdwMT@@"
+ZWITTERIONS = ("gGX`bDnLiMsUSP@", "gGX`bDnLiMsU@@")
+
+idcode = molecule.get("idcode")
+if not molecule.get("isFilled"):
+    grade = -2
+    feedback = {"type": "warning", "content": "Dessinez une molécule avant de valider."}
+elif idcode == L_ALANINE:
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo, c'est la L-alanine, de configuration S."}
+elif idcode == D_ALANINE:
+    grade = 25
+    feedback = {
+        "type": "warning",
+        "content": "C'est l'alanine, mais l'énantiomère D (configuration R) : inversez la liaison en coin.",
+    }
+elif idcode == SANS_STEREO:
+    grade = 25
+    feedback = {
+        "type": "warning",
+        "content": "C'est l'alanine, mais sans stéréochimie : précisez la configuration avec une liaison en coin.",
+    }
+elif idcode in ZWITTERIONS:
+    grade = 0
+    feedback = {"type": "error", "content": "C'est la forme ionisée (zwitterion) : dessinez la forme neutre."}
+elif molecule.get("formula") == "C3H7NO2":
+    grade = 0
+    feedback = {"type": "error", "content": "La formule brute est la bonne, mais ce n'est pas l'alanine."}
+else:
+    grade = 0
+    feedback = {"type": "error", "content": "Ce n'est pas l'alanine : sa formule brute est C3H7NO2."}
+==
+
+solution ==
+L'alanine porte un groupe amino $\mathrm{-NH_2}$, un groupe carboxyle $\mathrm{-COOH}$ et un méthyle sur le même carbone asymétrique. La forme L est de configuration S.
+
+{{ correction }}
+==

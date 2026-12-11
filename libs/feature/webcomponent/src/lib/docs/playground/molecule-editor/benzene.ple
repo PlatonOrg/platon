@@ -1,0 +1,65 @@
+# Molécule de départ et tirage au hasard : l'élève complète un cycle benzénique déjà dessiné
+sandbox = "python"
+
+title = "Substituer le benzène"
+
+# la molécule de départ, que l'élève modifie
+molecule = :wc-molecule-editor
+molecule.value = "c1ccccc1"
+molecule.height = "320px"
+
+correction = :wc-molecule-editor
+correction.disabled = true
+correction.height = "220px"
+
+builder == #!lang=py
+import random
+
+# nom, SMILES, idcode OpenChemLib, groupe à ajouter ; les idcodes se lisent dans
+# l'état du composant après avoir dessiné la molécule dans son playground
+CIBLES = [
+    ("le phénol", "Oc1ccccc1", r"gOq@@drm\@@@@", "un groupe hydroxyle (OH)"),
+    ("le toluène", "Cc1ccccc1", "gOp@DjWkB@@@", "un groupe méthyle (CH3)"),
+    ("l'aniline", "Nc1ccccc1", r"gOx@@drm\@@@@", "un groupe amino (NH2)"),
+    ("l'acide benzoïque", "OC(=O)c1ccccc1", "didD@@QInUxV`@@@", "un groupe carboxyle (COOH)"),
+]
+
+# seed est fourni par PLaTon : le tirage est le même pour un même élève
+random.seed(seed)
+nom, smiles, idcode, groupe = random.choice(CIBLES)
+correction["value"] = smiles
+==
+
+statement ==
+Le cycle benzénique est déjà dessiné. Complétez-le pour obtenir **{{ nom }}**.
+==
+
+form ==
+{{ molecule }}
+==
+
+grader == #!lang=py
+BENZENE = "gFp@DiTt@@@"
+
+if not molecule.get("idcode"):
+    grade = -2
+    feedback = {"type": "warning", "content": "Le dessin est vide : complétez le cycle benzénique."}
+elif molecule.get("idcode") == idcode:
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo, c'est bien " + nom + "."}
+elif molecule.get("idcode") == BENZENE:
+    grade = -2
+    feedback = {"type": "warning", "content": "Le cycle n'a pas changé : ajoutez " + groupe + "."}
+else:
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "Ce n'est pas " + nom + " : gardez le cycle benzénique et ajoutez-lui " + groupe + ".",
+    }
+==
+
+solution ==
+Il fallait ajouter {{ groupe }} au cycle benzénique.
+
+{{ correction }}
+==

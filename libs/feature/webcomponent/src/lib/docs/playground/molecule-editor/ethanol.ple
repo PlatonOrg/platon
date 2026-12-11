@@ -12,7 +12,7 @@ correction.disabled = true
 correction.height = "220px"
 
 statement ==
-Dessinez la molécule d'**éthanol**, de formule brute $C_2H_6O$.
+Dessinez la molécule d'**éthanol**, de formule brute $\mathrm{C_2H_6O}$.
 
 Les hydrogènes portés par les carbones et l'oxygène sont ajoutés automatiquement : dessinez seulement les atomes lourds et les liaisons.
 ==
@@ -54,7 +54,7 @@ if not molecule.get("isFilled"):
     feedback = {"type": "warning", "content": "Dessinez une molécule avant de valider."}
 elif meme_molecule(molecule):
     grade = 100
-    feedback = {"type": "success", "content": "Bravo, c'est l'éthanol : $CH_3-CH_2-OH$."}
+    feedback = {"type": "success", "content": "Bravo, c'est l'éthanol : $\\mathrm{CH_3-CH_2-OH}$."}
 elif molecule.get("formula") == ATTENDU_FORMULE:
     grade = 0
     feedback = {
@@ -70,7 +70,7 @@ else:
 ==
 
 solution ==
-L'éthanol porte un groupe hydroxyle $-OH$ au bout d'une chaîne de deux carbones.
+L'éthanol porte un groupe hydroxyle $\mathrm{-OH}$ au bout d'une chaîne de deux carbones.
 
 {{ correction }}
 ==

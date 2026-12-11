@@ -1,0 +1,80 @@
+# Plusieurs réponses possibles : le grader lit le MOLfile en Python pour classer la molécule dessinée
+sandbox = "python"
+
+title = "Un alcool tertiaire de formule C4H10O"
+
+molecule = :wc-molecule-editor
+molecule.height = "320px"
+
+correction = :wc-molecule-editor
+correction.value = "CC(C)(C)O"
+correction.disabled = true
+correction.height = "200px"
+
+statement ==
+Plusieurs molécules ont pour formule brute $\mathrm{C_4H_{10}O}$ : des alcools et des éthers.
+
+Dessinez un **alcool tertiaire** de formule $\mathrm{C_4H_{10}O}$.
+==
+
+form ==
+{{ molecule }}
+==
+
+grader == #!lang=py
+def lire_molfile(molfile):
+    """Les atomes et les voisins de chaque atome, lus dans un MOLfile V2000."""
+    lignes = molfile.splitlines()
+    # la 4e ligne compte les atomes et les liaisons, sur 3 caractères chacun
+    nb_atomes, nb_liaisons = int(lignes[3][0:3]), int(lignes[3][3:6])
+    atomes = [ligne[31:34].strip() for ligne in lignes[4 : 4 + nb_atomes]]
+    voisins = [[] for _ in atomes]
+    for ligne in lignes[4 + nb_atomes : 4 + nb_atomes + nb_liaisons]:
+        a, b = int(ligne[0:3]) - 1, int(ligne[3:6]) - 1
+        voisins[a].append(b)
+        voisins[b].append(a)
+    return atomes, voisins
+
+
+def classe(molfile):
+    """'éther', ou la classe de l'alcool : 'primaire', 'secondaire' ou 'tertiaire'."""
+    atomes, voisins = lire_molfile(molfile)
+    oxygene = atomes.index("O")
+    carbones = [v for v in voisins[oxygene] if atomes[v] == "C"]
+    if len(carbones) == 2:
+        return "éther"
+    # la classe d'un alcool : le nombre de carbones liés au carbone qui porte le groupe -OH
+    voisins_carbones = [v for v in voisins[carbones[0]] if atomes[v] == "C"]
+    return {0: "primaire", 1: "primaire", 2: "secondaire", 3: "tertiaire"}[len(voisins_carbones)]
+
+
+if not molecule.get("isFilled"):
+    grade = -2  # une note négative ne compte pas la soumission comme une tentative
+    feedback = {"type": "warning", "content": "Dessinez une molécule avant de valider."}
+elif molecule.get("formula") != "C4H10O":
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "Votre molécule a pour formule brute " + molecule.get("formula") + ", pas C4H10O.",
+    }
+else:
+    trouvee = classe(molecule.get("value"))
+    if trouvee == "tertiaire":
+        grade = 100
+        feedback = {"type": "success", "content": "Bravo : le 2-méthylpropan-2-ol est le seul alcool tertiaire en C4."}
+    elif trouvee == "éther":
+        grade = 0
+        feedback = {"type": "error", "content": "C'est un éther : l'oxygène est lié à deux carbones."}
+    else:
+        grade = 0
+        feedback = {
+            "type": "error",
+            "content": "C'est un alcool " + trouvee + " : le carbone qui porte le groupe -OH doit être lié à trois autres carbones.",
+        }
+==
+
+solution ==
+Le 2-méthylpropan-2-ol : le carbone qui porte le groupe $\mathrm{-OH}$ est lié à trois autres carbones.
+
+{{ correction }}
+==

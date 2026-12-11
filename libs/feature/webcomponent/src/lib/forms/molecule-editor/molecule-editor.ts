@@ -70,5 +70,8 @@ export const MoleculeEditorComponentDefinition = defineWebComponent({
   playgrounds: {
     'Dessiner une molécule': 'ethanol.ple',
     'Dessiner un ion': 'acetate.ple',
+    'Classer un isomère (lecture du MOLfile)': 'alcool-tertiaire.ple',
+    'Stéréochimie : la L-alanine': 'alanine.ple',
+    'Compléter une molécule tirée au hasard': 'benzene.ple',
   },
 })
