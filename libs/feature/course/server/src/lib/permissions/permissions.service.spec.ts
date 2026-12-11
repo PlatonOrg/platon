@@ -10,7 +10,6 @@ import { CourseGroupEntity } from '../course-group/course-group.entity'
 import { CourseGroupService } from '../course-group/course-group.service'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { CoursePermissionsService } from './permissions.service'
-import { ActivityDatesService } from '../activity/activity-dates.service'
 
 describe('CoursePermissionsService', () => {
   let service: CoursePermissionsService
@@ -19,7 +18,6 @@ describe('CoursePermissionsService', () => {
   let activityGroupService: jest.Mocked<Pick<ActivityGroupService, 'isUserInActivityGroup' | 'numberOfGroups'>>
   let courseGroupService: jest.Mocked<Pick<CourseGroupService, 'findInCourse'>>
   let activityService: jest.Mocked<Pick<ActivityService, 'findByActivityId' | 'isHidden'>>
-  let activityDatesService: jest.Mocked<Pick<ActivityDatesService, 'isActivityOpenForUser'>>
 
   const req = { user: { id: 'user-1', role: 'student' } } as IRequest
 
@@ -32,9 +30,6 @@ describe('CoursePermissionsService', () => {
       findByActivityId: jest.fn(),
       isHidden: jest.fn().mockResolvedValue(false), // Par défaut, l'activité et sa section sont visibles.
     }
-    activityDatesService = {
-      isActivityOpenForUser: jest.fn().mockResolvedValue(true), // Par défaut, l'activité est ouverte.
-    }
 
     const module = await Test.createTestingModule({
       providers: [
@@ -44,7 +39,6 @@ describe('CoursePermissionsService', () => {
         { provide: ActivityGroupService, useValue: activityGroupService },
         { provide: ActivityService, useValue: activityService },
         { provide: CourseGroupService, useValue: courseGroupService },
-        { provide: ActivityDatesService, useValue: activityDatesService },
       ],
     }).compile()
 
@@ -190,24 +184,20 @@ describe('CoursePermissionsService', () => {
 
       await expect(service.ensureActivityReadPermission(activity, req)).rejects.toBeInstanceOf(NotFoundResponse)
       expect(activityMemberService.isMember).not.toHaveBeenCalled()
-      expect(activityDatesService.isActivityOpenForUser).not.toHaveBeenCalled()
     })
 
     it("devrait passer pour un utilisateur ayant les droits d'écriture sur le cours (court-circuité par hasWritePermission)", async () => {
       const teacherReq = { user: { id: 'u1', role: 'teacher' } } as IRequest
 
       courseMemberService.hasWritePermission.mockResolvedValue(true)
-      activityDatesService.isActivityOpenForUser.mockResolvedValue(false)
 
       await expect(service.ensureActivityReadPermission(activity, teacherReq)).resolves.toBeUndefined()
 
       expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith(activity.courseId, teacherReq.user)
-      expect(activityDatesService.isActivityOpenForUser).not.toHaveBeenCalled()
     })
 
-    it('devrait passer si membre du groupe activité et activité ouverte', async () => {
+    it('devrait passer si membre du groupe activité', async () => {
       activityGroupService.isUserInActivityGroup.mockResolvedValue(true)
-      activityDatesService.isActivityOpenForUser.mockResolvedValue(true)
 
       await expect(service.ensureActivityReadPermission(activity, req)).resolves.toBeUndefined()
     })
@@ -216,12 +206,11 @@ describe('CoursePermissionsService', () => {
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
-      activityDatesService.isActivityOpenForUser.mockResolvedValue(true)
 
       await expect(service.ensureActivityReadPermission(activity, req)).resolves.toBeUndefined()
     })
 
-    it("devrait rejeter si l'activité n'est pas ouverte pour l'utilisateur (restrictions de dates/groupes)", async () => {
+    it("devrait passer pour un membre quelles que soient les dates de l'activité (compte à rebours, réponses)", async () => {
       const restrictedActivity = {
         ...activity,
         restrictions: [
@@ -246,12 +235,8 @@ describe('CoursePermissionsService', () => {
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(true)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
-      activityDatesService.isActivityOpenForUser.mockResolvedValue(false)
 
-      await expect(service.ensureActivityReadPermission(restrictedActivity, req)).rejects.toBeInstanceOf(
-        ForbiddenResponse
-      )
-      expect(activityDatesService.isActivityOpenForUser).toHaveBeenCalledWith(restrictedActivity)
+      await expect(service.ensureActivityReadPermission(restrictedActivity, req)).resolves.toBeUndefined()
     })
 
     it("devrait rejeter si membre mais que l'activité a des groupes (accès restreint au groupe)", async () => {

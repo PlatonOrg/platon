@@ -8,7 +8,6 @@ import { ActivityGroupService } from '../activity-group/activity-group.service'
 import { ActivityService } from '../activity/activity.service'
 import { CourseGroupEntity } from '../course-group/course-group.entity'
 import { CourseGroupService } from '../course-group/course-group.service'
-import { ActivityDatesService } from '../activity/activity-dates.service'
 
 @Injectable()
 export class CoursePermissionsService {
@@ -17,8 +16,7 @@ export class CoursePermissionsService {
     private readonly activityMemberService: ActivityMemberService,
     private readonly activityGroupService: ActivityGroupService,
     private readonly activityService: ActivityService,
-    private readonly courseGroupService: CourseGroupService,
-    private readonly activityDatesService: ActivityDatesService
+    private readonly courseGroupService: CourseGroupService
   ) {}
 
   /** return the edition right on the course
@@ -62,6 +60,11 @@ export class CoursePermissionsService {
     return this.groupOf(courseId, groupId)
   }
 
+  /**
+   * An activity is read by who may change its course, and by its members when it is not hidden, at
+   * any date: a planned activity shows its countdown, a closed one the answers. The player refuses
+   * the answers out of the dates of each person.
+   */
   async ensureActivityReadPermission(activity: string | ActivityEntity, req: IRequest): Promise<void> {
     if (!req.user) {
       throw new ForbiddenResponse('Authentication required')
@@ -92,11 +95,6 @@ export class CoursePermissionsService {
 
     if (!(isInGroup || (isMember && numGroups === 0))) {
       throw new ForbiddenResponse('You are not a member of this activity')
-    }
-
-    const isOpenForUser = await this.activityDatesService.isActivityOpenForUser(activityEntity)
-    if (!isOpenForUser) {
-      throw new ForbiddenResponse('This activity is not currently accessible')
     }
   }
 

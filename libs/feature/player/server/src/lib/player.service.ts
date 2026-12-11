@@ -144,9 +144,8 @@ export class PlayerService extends PlayerManager {
   }
 
   /**
-   * Vérifie si une activité est accessible en fonction de ses dates d'ouverture et de fermeture
-   * @param activity L'activité à vérifier
-   * @throws ForbiddenResponse si l'activité n'est pas encore ouverte ou est fermée
+   * Sets on the activity the dates of the person of the request, which the player shows: a planned
+   * activity counts down to its opening, a closed one shows the answers. Nothing is refused here.
    */
   private async checkActivityDateRestrictions(activity: ActivityEntity): Promise<void> {
     if (activity.ignoreRestrictions) {
@@ -287,12 +286,7 @@ export class PlayerService extends PlayerManager {
     if (activitySession.userId && activitySession.userId !== user?.id) {
       throw new ForbiddenResponse("Vous n'avez pas accès à cette session.")
     }
-    if (activitySession.activity?.openAt && activitySession.activity.openAt > new Date()) {
-      throw new ForbiddenResponse("L'activité n'est pas encore ouverte.")
-    }
-    if (activitySession.activity?.closeAt && activitySession.activity.closeAt < new Date()) {
-      throw new ForbiddenResponse("L'activité est fermée.")
-    }
+    this.ensureSessionOpen(activitySession)
 
     const session = await this.buildNext(activitySession)
 
