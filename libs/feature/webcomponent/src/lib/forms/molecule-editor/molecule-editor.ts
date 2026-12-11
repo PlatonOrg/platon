@@ -2,6 +2,7 @@ import { defineWebComponent, IWebComponent, WebComponentTypes } from '../../web-
 
 export interface MoleculeEditorState extends IWebComponent {
   value: string
+  start?: string
   smiles: string
   idcode: string
   formula: string
@@ -27,6 +28,12 @@ export const MoleculeEditorComponentDefinition = defineWebComponent({
         default: '',
         description:
           "La molécule : au départ, celle que donne l'exercice, en SMILES ou en MOLfile ; après une modification de l'élève, le MOLfile (V2000) de son dessin.",
+      },
+      start: {
+        type: 'string',
+        readOnly: true,
+        description:
+          "La molécule donnée par l'exercice, copiée de value au premier affichage : la croix rouge de la barre d'outils y revient, même quand la page montre de nouveau la réponse de l'élève. Remplie par le composant.",
       },
       smiles: {
         type: 'string',

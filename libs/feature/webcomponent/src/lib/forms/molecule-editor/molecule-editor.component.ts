@@ -138,6 +138,7 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     if (this.editor && this.editorReadOnly !== readOnly) {
       this.destroyEditor()
     }
+    const value = this.state.value ?? ''
     if (!this.editor) {
       const stage = this.canvas.nativeElement
       // the editor centers the molecule on the size it measures when created: measured while enlarged, the
@@ -147,15 +148,22 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
       stage.classList.add('scaled')
       this.editorReadOnly = readOnly
       this.editor.setOnChangeListener((event) => this.onEditorChange(event))
-      this.shownValue = undefined
+      // created again for `disabled`: the drawing shown so far comes back, its history goes on
+      if (value === this.shownValue) {
+        this.editor.setMolecule(this.read(value) ?? new this.ocl.Molecule(0, 0))
+        return
+      }
     }
-    const value = this.state.value ?? ''
     if (value !== this.shownValue) {
       this.load(value)
     }
   }
 
-  /** Shows a molecule given by the exercise: the derived formats follow, the answer is not filled. */
+  /**
+   * Shows a molecule given by the exercise: the derived formats follow, the answer is not filled. The first value
+   * the component shows can be the answer of the learner, shown again with the page: the molecule of the exercise
+   * is then the one `start` kept.
+   */
   private load(value: string): void {
     const ocl = this.ocl as OpenChemLib
     let molecule: Molecule | undefined
@@ -166,13 +174,30 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
       this.message = `La molécule donnée par l'exercice n'a pas pu être lue. ${(error as Error).message}`
     }
     this.editor?.setMolecule(molecule ?? new ocl.Molecule(0, 0))
+    const first = this.shownValue === undefined
     this.shownValue = value
     const description = describeMolecule(molecule)
-    this.history.reset(description.molfile)
+    const start = this.state.start
+    if (first && start !== undefined && start !== value) {
+      this.history.reset(describeMolecule(this.read(start)).molfile)
+      this.history.record(description.molfile)
+    } else {
+      this.history.reset(description.molfile)
+      this.state.start = value
+    }
     this.show(description)
     this.state.smiles = description.smiles
     this.state.idcode = description.idcode
     this.state.formula = description.formula
+  }
+
+  /** The molecule of `text`, or `undefined` for an empty or unreadable text, already explained by `load`. */
+  private read(text: string): Molecule | undefined {
+    try {
+      return parseMolecule(this.ocl as OpenChemLib, text)
+    } catch {
+      return undefined
+    }
   }
 
   private onEditorChange(event: OnChangeEvent): void {

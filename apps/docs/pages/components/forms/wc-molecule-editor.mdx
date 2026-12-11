@@ -51,7 +51,7 @@ Sous le dessin, la formule brute et le SMILES suivent chaque modification. Quand
 
 ### Annuler et recommencer
 
-La flèche de la barre d'outils revient en arrière d'une action à chaque clic, autant de fois que nécessaire, jusqu'à la molécule de départ. La croix rouge rend la molécule de départ donnée par `value` (un dessin vide si l'exercice n'en donne pas), et s'annule elle-même avec la flèche. Au clavier, dans la zone de dessin : Ctrl+Z (Cmd+Z) annule, Ctrl+Y ou Ctrl+Maj+Z rétablit.
+La flèche de la barre d'outils revient en arrière d'une action à chaque clic, autant de fois que nécessaire, jusqu'à la molécule de départ. La croix rouge rend la molécule de départ donnée par `value` (un dessin vide si l'exercice n'en donne pas), et s'annule elle-même avec la flèche. Le composant garde cette molécule dans `start` : quand la page affiche de nouveau la réponse de l'élève, la croix rend toujours la molécule de l'exercice. Au clavier, dans la zone de dessin : Ctrl+Z (Cmd+Z) annule, Ctrl+Y ou Ctrl+Maj+Z rétablit.
 
 ### Accessibilité
 
@@ -116,6 +116,11 @@ L'éditeur est affiché agrandi (outils, atomes et liaisons), un peu moins sur u
       "default": "",
       "description": "La molécule : au départ, celle que donne l'exercice, en SMILES ou en MOLfile ; après une modification de l'élève, le MOLfile (V2000) de son dessin."
     },
+    "start": {
+      "type": "string",
+      "readOnly": true,
+      "description": "La molécule donnée par l'exercice, copiée de value au premier affichage : la croix rouge de la barre d'outils y revient, même quand la page montre de nouveau la réponse de l'élève. Remplie par le composant."
+    },
     "smiles": {
       "type": "string",
       "default": "",
@@ -168,6 +173,11 @@ L'éditeur est affiché agrandi (outils, atomes et liaisons), un peu moins sur u
       "type": "string",
       "default": "",
       "description": "La molécule : au départ, celle que donne l'exercice, en SMILES ou en MOLfile ; après une modification de l'élève, le MOLfile (V2000) de son dessin."
+    },
+    "start": {
+      "type": "string",
+      "readOnly": true,
+      "description": "La molécule donnée par l'exercice, copiée de value au premier affichage : la croix rouge de la barre d'outils y revient, même quand la page montre de nouveau la réponse de l'élève. Remplie par le composant."
     },
     "smiles": {
       "type": "string",

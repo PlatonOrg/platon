@@ -240,6 +240,19 @@ describe('MoleculeEditorComponent', () => {
       expect(state().value).toContain('M  END')
     })
 
+    it('reads a SMILES validated with Enter once', async () => {
+      await setup()
+      const read = jest.spyOn(OCL.Molecule, 'fromSmiles')
+      field().value = 'C1CC'
+      // Enter in a text field: the browser sends the key, then commits the change
+      field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      field().dispatchEvent(new Event('change'))
+      await stable()
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(text('.message')).toBe("Le SMILES « C1CC » n'est pas valide.")
+      read.mockRestore()
+    })
+
     it('explains an invalid SMILES and keeps the drawing', async () => {
       await setup()
       editor().draw('CCO')
@@ -380,6 +393,34 @@ describe('MoleculeEditorComponent', () => {
       await setup({ value: 'CCO' })
       await draw('CCOC')
       await updateState({ value: 'c1ccccc1' })
+      await undo()
+      expect(shown()).toBe('c1ccccc1')
+    })
+
+    it('keeps the history and the molecule of the exercise when the editor is created again', async () => {
+      await setup({ value: 'C' })
+      await draw('CC', 'CCC')
+      await updateState({ disabled: true })
+      await updateState({ disabled: false })
+      expect(shown()).toBe('CCC')
+      await undo()
+      expect(shown()).toBe('CC')
+      await clearAll()
+      expect(shown()).toBe('C')
+    })
+
+    it('writes the molecule of the exercise in the state, next to the answer', async () => {
+      await setup({ value: 'c1ccccc1' })
+      await draw('Oc1ccccc1')
+      expect(state().start).toBe('c1ccccc1')
+    })
+
+    it('finds the molecule of the exercise again when the page shows the answer of the learner', async () => {
+      await setup({ value: OCL.Molecule.fromSmiles('Oc1ccccc1').toMolfile(), start: 'c1ccccc1' })
+      expect(shown()).toBe('Oc1ccccc1')
+      await clearAll()
+      expect(shown()).toBe('c1ccccc1')
+      await undo()
       await undo()
       expect(shown()).toBe('c1ccccc1')
     })

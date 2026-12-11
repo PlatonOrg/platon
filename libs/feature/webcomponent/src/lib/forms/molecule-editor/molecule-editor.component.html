@@ -44,7 +44,6 @@
         [disabled]="status !== 'ready'"
         [attr.aria-describedby]="message ? messageId : null"
         (change)="onText(field.value)"
-        (keydown.enter)="onText(field.value)"
       />
     </label>
     }
