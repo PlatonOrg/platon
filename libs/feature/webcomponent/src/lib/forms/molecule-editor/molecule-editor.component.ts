@@ -12,8 +12,6 @@ import {
   ViewChild,
   inject,
 } from '@angular/core'
-import { MatButtonModule } from '@angular/material/button'
-import { MatIconModule } from '@angular/material/icon'
 import type { CanvasEditor, Molecule, OnChangeEvent } from 'openchemlib'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { WebComponent, WebComponentHooks } from '../../web-component'
@@ -32,12 +30,18 @@ import {
 
 let nextId = 0
 
+/**
+ * The toolbar of OpenChemLib (9.26): a grid of 2 columns of 17 square buttons, after a margin, in CSS pixels of
+ * the editor. Its first row holds « clear all » and « undo ». To check when upgrading the library.
+ */
+const TOOLBAR = { margin: 2, button: 21 }
+
 @Component({
   selector: 'wc-molecule-editor',
   templateUrl: 'molecule-editor.component.html',
   styleUrls: ['molecule-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BaseModule, MatButtonModule, MatIconModule],
+  imports: [BaseModule],
 })
 @WebComponent(MoleculeEditorComponentDefinition)
 export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebComponentHooks<MoleculeEditorState> {
@@ -59,7 +63,7 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
   protected formula: FormulaPart[] = []
   /** The name of the drawing when it is read-only. */
   protected label = moleculeLabel({ formula: '', smiles: '' })
-  protected readonly history = new MoleculeHistory()
+  private readonly history = new MoleculeHistory()
 
   private ocl?: OpenChemLib
   private editor?: CanvasEditor
@@ -70,7 +74,10 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
 
   async ngAfterViewInit(): Promise<void> {
     // caught before the editor of OpenChemLib, whose own undo only goes back one step
-    this.canvas.nativeElement.addEventListener('keydown', (event) => this.onKey(event), { capture: true })
+    const stage = this.canvas.nativeElement
+    stage.addEventListener('keydown', (event) => this.onKey(event), { capture: true })
+    stage.addEventListener('pointerdown', (event) => this.onToolbar(event), { capture: true })
+    stage.addEventListener('click', (event) => this.onToolbar(event), { capture: true })
     try {
       this.ocl = await loadOpenChemLib()
     } catch (error) {
@@ -111,16 +118,16 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     await this.answer(molecule)
   }
 
-  protected undo(): void {
+  private undo(): void {
     this.restore(this.history.undo())
   }
 
-  protected redo(): void {
+  private redo(): void {
     this.restore(this.history.redo())
   }
 
   /** Back to the molecule given by the exercise (or to an empty drawing), as a step the learner can undo. */
-  protected restart(): void {
+  private restart(): void {
     if (this.history.canRestart) this.restore(this.history.restart())
   }
 
@@ -181,6 +188,35 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     this.message = ''
     this.editor.setMolecule(molecule)
     void this.answer(molecule, false)
+  }
+
+  /**
+   * The « undo » and « clear all » buttons of the toolbar of OpenChemLib act on the history of the component:
+   * undo goes back as far as the learner wants, clear all gives the starting molecule back. Their press never
+   * reaches the editor, their click runs the action.
+   */
+  private onToolbar(event: MouseEvent): void {
+    if (this.state.disabled) return
+    const action = this.toolbarAction(event)
+    if (!action) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.type !== 'click') return
+    if (action === 'undo') this.undo()
+    else this.restart()
+  }
+
+  private toolbarAction(event: MouseEvent): 'undo' | 'restart' | undefined {
+    // the toolbar is the canvas at the root of the shadow tree of the editor, the drawing is in a div
+    const target = event.composedPath()[0]
+    if (!(target instanceof HTMLCanvasElement) || !(target.parentNode instanceof ShadowRoot)) return undefined
+    const rect = target.getBoundingClientRect()
+    // the stage is enlarged: the position on screen is brought back to the pixels of the editor
+    const scale = target.offsetWidth ? rect.width / target.offsetWidth : 1
+    const x = (event.clientX - rect.left) / scale - TOOLBAR.margin
+    const y = (event.clientY - rect.top) / scale - TOOLBAR.margin
+    if (y < 0 || y >= TOOLBAR.button || x < 0 || x >= 2 * TOOLBAR.button) return undefined
+    return x < TOOLBAR.button ? 'restart' : 'undo'
   }
 
   /** Ctrl+Z (Cmd+Z) undoes, Ctrl+Y or Ctrl+Shift+Z redoes, in the history of the component. */

@@ -1,38 +1,4 @@
 <div class="molecule-editor" [class.disabled]="state.disabled">
-  @if (!state.disabled) {
-  <div class="actions" role="toolbar" aria-label="Historique du dessin">
-    <button
-      mat-stroked-button
-      type="button"
-      title="Annuler (Ctrl+Z)"
-      [disabled]="status !== 'ready' || !history.canUndo"
-      (click)="undo()"
-    >
-      <mat-icon>undo</mat-icon>
-      Annuler
-    </button>
-    <button
-      mat-stroked-button
-      type="button"
-      title="Rétablir (Ctrl+Y)"
-      [disabled]="status !== 'ready' || !history.canRedo"
-      (click)="redo()"
-    >
-      <mat-icon>redo</mat-icon>
-      Rétablir
-    </button>
-    <button
-      mat-stroked-button
-      type="button"
-      title="Revenir à la molécule de départ"
-      [disabled]="status !== 'ready' || !history.canRestart"
-      (click)="restart()"
-    >
-      <mat-icon>restart_alt</mat-icon>
-      Recommencer
-    </button>
-  </div>
-  }
   <div
     class="canvas"
     translate="no"
@@ -102,8 +68,11 @@
       <li><strong>Hétéroatome</strong> : choisissez N, O, S…, puis cliquez sur l'atome à remplacer.</li>
       <li><strong>Charge</strong> : choisissez + ou −, puis cliquez sur l'atome.</li>
       <li>
-        <strong>Effacer</strong> : la gomme efface ce que vous cliquez, la croix rouge efface tout. « Annuler » revient
-        en arrière autant de fois que nécessaire, « Recommencer » rend la molécule de départ.
+        <strong>Effacer</strong> : la gomme efface ce que vous cliquez, la croix rouge rend la molécule de départ.
+      </li>
+      <li>
+        <strong>Annuler</strong> : la flèche revient en arrière d'une action à chaque clic, jusqu'à la molécule de
+        départ (Ctrl+Z). Ctrl+Y rétablit.
       </li>
     </ul>
   </details>

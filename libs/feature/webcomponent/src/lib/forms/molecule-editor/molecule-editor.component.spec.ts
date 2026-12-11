@@ -1,5 +1,3 @@
-import { MatButtonModule } from '@angular/material/button'
-import { MatIconModule } from '@angular/material/icon'
 import { Component, EventEmitter, Input, Output } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
 import * as OCL from 'openchemlib'
@@ -17,7 +15,10 @@ class BaseStubComponent {
   @Output() stateChange = new EventEmitter<unknown>()
 }
 
-/** jsdom has no canvas: the editor of OpenChemLib is replaced by this one, which keeps what it is given. */
+/**
+ * jsdom has no canvas: the editor of OpenChemLib is replaced by this one, which keeps what it is given. Like the
+ * real one, it puts its toolbar, a canvas, at the root of a shadow tree, and notes the pointer events it receives.
+ */
 class FakeCanvasEditor {
   static instances: FakeCanvasEditor[] = []
   molecule: Molecule = new OCL.Molecule(0, 0)
@@ -25,10 +26,18 @@ class FakeCanvasEditor {
   isDestroyed = false
   /** Whether its element was enlarged when the editor measured it, at its creation. */
   readonly createdScaled: boolean
+  readonly toolbar = document.createElement('canvas')
+  readonly toolbarEvents: string[] = []
+  private readonly host = document.createElement('div')
 
   constructor(readonly element: HTMLElement, readonly options: CanvasEditorOptions = {}) {
     FakeCanvasEditor.instances.push(this)
     this.createdScaled = element.classList.contains('scaled')
+    this.host.attachShadow({ mode: 'open' }).append(this.toolbar)
+    element.append(this.host)
+    for (const type of ['pointerdown', 'click']) {
+      this.toolbar.addEventListener(type, () => this.toolbarEvents.push(type))
+    }
   }
 
   setMolecule(molecule: Molecule) {
@@ -45,6 +54,7 @@ class FakeCanvasEditor {
   }
   destroy() {
     this.isDestroyed = true
+    this.host.remove()
   }
 
   /** What the editor does when the learner draws: it changes its molecule, then tells its listener. */
@@ -74,7 +84,7 @@ describe('MoleculeEditorComponent', () => {
   async function setup(state: Partial<MoleculeEditorState> = {}) {
     await TestBed.configureTestingModule({ imports: [MoleculeEditorComponent] })
       .overrideComponent(MoleculeEditorComponent, {
-        set: { imports: [BaseStubComponent, MatButtonModule, MatIconModule] },
+        set: { imports: [BaseStubComponent] },
       })
       .compileComponents()
     fixture = TestBed.createComponent(MoleculeEditorComponent)
@@ -270,51 +280,71 @@ describe('MoleculeEditorComponent', () => {
   })
 
   describe('history', () => {
-    const button = (label: string) =>
-      [...fixture.nativeElement.querySelectorAll('.actions button')].find((b: HTMLButtonElement) =>
-        b.textContent?.trim().endsWith(label)
-      ) as HTMLButtonElement
-    const click = async (label: string) => {
-      button(label).click()
+    const shown = () => editor().molecule.toIsomericSmiles()
+    /** A click at a point of the toolbar, in pixels of the editor: jsdom lays nothing out, the toolbar is at 0, 0. */
+    const clickToolbar = async (x: number, y: number) => {
+      for (const type of ['pointerdown', 'click']) {
+        editor().toolbar.dispatchEvent(
+          new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true })
+        )
+      }
       await stable()
     }
-    const shown = () => editor().molecule.toIsomericSmiles()
+    // the first row of the toolbar: « clear all », then « undo »
+    const clearAll = () => clickToolbar(10, 10)
+    const undo = () => clickToolbar(30, 10)
     const press = async (key: string, options: KeyboardEventInit = {}) => {
       const event = new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true, ...options })
       query('.stage')?.dispatchEvent(event)
       await stable()
       return event
     }
-
-    it('undoes every drawing back to the molecule given by the exercise, then redoes them', async () => {
-      await setup({ value: 'C' })
-      expect(button('Annuler').disabled).toBe(true)
-      for (const smiles of ['CC', 'CCC', 'CCCO']) {
+    const draw = async (...molecules: string[]) => {
+      for (const smiles of molecules) {
         editor().draw(smiles)
         await stable()
       }
+    }
 
-      await click('Annuler')
-      await click('Annuler')
+    it('undoes with the arrow of the toolbar, back to the molecule given by the exercise', async () => {
+      await setup({ value: 'C' })
+      await draw('CC', 'CCC', 'CCCO')
+
+      await undo()
+      await undo()
       expect(shown()).toBe('CC')
       expect(state()).toMatchObject({ smiles: 'CC', formula: 'C2H6', isFilled: true })
-      await click('Annuler')
+      await undo()
+      await undo()
       expect(shown()).toBe('C')
-      expect(button('Annuler').disabled).toBe(true)
+      expect(editor().toolbarEvents).toEqual([])
+    })
 
-      await click('Rétablir')
-      await click('Rétablir')
-      await click('Rétablir')
-      expect(shown()).toBe('CCCO')
-      expect(state().smiles).toBe('CCCO')
-      expect(button('Rétablir').disabled).toBe(true)
+    it('finds the buttons on the enlarged toolbar', async () => {
+      await setup({ value: 'C' })
+      await draw('CC', 'CCC')
+      Object.defineProperty(editor().toolbar, 'offsetWidth', { value: 46 })
+      editor().toolbar.getBoundingClientRect = () => ({ left: 0, top: 0, width: 46 * 1.3 } as DOMRect)
+
+      // 26 pixels on screen, 20 in the editor: the cross, not the arrow
+      await clickToolbar(26, 10)
+      expect(shown()).toBe('C')
+      await clickToolbar(30 * 1.3, 10)
+      expect(shown()).toBe('CCC')
+    })
+
+    it('leaves the other tools to the editor', async () => {
+      await setup()
+      await draw('CC', 'CCC')
+      await clickToolbar(30, 30)
+      expect(shown()).toBe('CCC')
+      expect(editor().toolbarEvents).toEqual(['pointerdown', 'click'])
     })
 
     it('undoes back to an empty drawing, which is not filled', async () => {
       await setup()
-      editor().draw('CC')
-      await stable()
-      await click('Annuler')
+      await draw('CC')
+      await undo()
       expect(editor().molecule.getAllAtoms()).toBe(0)
       expect(state()).toMatchObject({ value: '', smiles: '', isFilled: false })
     })
@@ -322,44 +352,45 @@ describe('MoleculeEditorComponent', () => {
     it('records a molecule typed as a SMILES', async () => {
       await setup()
       await typeSmiles('CCN')
-      editor().draw('CCNC')
-      await stable()
-      await click('Annuler')
+      await draw('CCNC')
+      await undo()
       expect(shown()).toBe('CCN')
       expect(field().value).toBe('CCN')
     })
 
-    it('restarts from the molecule given by the exercise, as a step that can be undone', async () => {
+    it('gives the molecule of the exercise back with the cross of the toolbar, as a step that can be undone', async () => {
       await setup({ value: 'c1ccccc1' })
-      expect(button('Recommencer').disabled).toBe(true)
-      editor().draw('Oc1ccccc1')
-      await stable()
+      await draw('Oc1ccccc1')
 
-      await click('Recommencer')
+      await clearAll()
       expect(shown()).toBe('c1ccccc1')
-      expect(button('Recommencer').disabled).toBe(true)
-      await click('Annuler')
+      await undo()
       expect(shown()).toBe('Oc1ccccc1')
+      expect(editor().toolbarEvents).toEqual([])
+    })
+
+    it('clears the drawing with the cross when the exercise gives no molecule', async () => {
+      await setup()
+      await draw('CCO')
+      await clearAll()
+      expect(state()).toMatchObject({ value: '', smiles: '', isFilled: false })
     })
 
     it('starts over when the exercise gives another molecule', async () => {
       await setup({ value: 'CCO' })
-      editor().draw('CCOC')
-      await stable()
+      await draw('CCOC')
       await updateState({ value: 'c1ccccc1' })
-      expect(button('Annuler').disabled).toBe(true)
+      await undo()
+      expect(shown()).toBe('c1ccccc1')
     })
 
     it('undoes with Ctrl+Z and redoes with Ctrl+Y or Ctrl+Shift+Z, before the editor sees the keys', async () => {
       await setup()
-      editor().draw('CC')
-      await stable()
-      editor().draw('CCC')
-      await stable()
+      await draw('CC', 'CCC')
 
-      const undo = await press('z')
+      const first = await press('z')
       expect(shown()).toBe('CC')
-      expect(undo.defaultPrevented).toBe(true)
+      expect(first.defaultPrevented).toBe(true)
       await press('z', { ctrlKey: false, metaKey: true })
       expect(editor().molecule.getAllAtoms()).toBe(0)
       await press('y')
@@ -369,10 +400,10 @@ describe('MoleculeEditorComponent', () => {
       expect((await press('a')).defaultPrevented).toBe(false)
     })
 
-    it('is not offered read-only', async () => {
+    it('does nothing read-only', async () => {
       await setup({ value: 'CCO', disabled: true })
-      expect(query('.actions')).toBeNull()
       await press('z')
+      await undo()
       expect(shown()).toBe('CCO')
     })
   })

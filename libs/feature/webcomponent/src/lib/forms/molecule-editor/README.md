@@ -28,9 +28,12 @@ cost of its weight.
   its size with a `ResizeObserver`, both in the untransformed coordinates, so clicks stay on target. The
   bitmap is slightly upscaled.
 - Read-only is an option of the constructor: the editor is created again when `disabled` changes.
-- Its own undo goes back one step only. The component keeps its own history of MOLfiles
-  (`molecule-editor.history.ts`), behind its buttons and Ctrl+Z, caught before the editor sees the keys. The
-  editor fires one change per gesture, so each action is one step.
+- Its own undo goes back one step only and its "clear all" empties the drawing. The component keeps its own
+  history of MOLfiles (`molecule-editor.history.ts`) and takes over these two buttons: a capture listener on the
+  stage finds them by position (`TOOLBAR` in the component, the grid of OpenChemLib 9.26: 2 columns of 17
+  buttons of 21 px after a 2 px margin), stops their press before the editor and runs the undo or the restart
+  on click. Check that grid when upgrading the library. Ctrl+Z and Ctrl+Y are caught the same way. The editor
+  fires one change per gesture, so each action is one step.
 - The editor writes its labels in English, such as "this enantiomer" under a chiral molecule, with no
   option to translate them.
 - The package is ES modules only: Jest transpiles it with `@swc/jest` (see `jest.config.ts` of the library).

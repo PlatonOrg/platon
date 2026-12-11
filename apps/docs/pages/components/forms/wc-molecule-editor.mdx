@@ -49,9 +49,9 @@ Les formes canoniques sont calculées dans le navigateur, comme toute réponse :
 
 Sous le dessin, la formule brute et le SMILES suivent chaque modification. Quand ils donneraient la réponse, masquez-les : `showFormula: false` si l'exercice demande la formule brute, `showSmiles: false` s'il demande le SMILES. Le composant les transmet toujours au grader dans `formula` et `smiles`.
 
-### Annuler, rétablir, recommencer
+### Annuler et recommencer
 
-Au-dessus du dessin, « Annuler » revient en arrière d'autant d'étapes que nécessaire, jusqu'à la molécule de départ, et « Rétablir » refait ce qui a été annulé. « Recommencer » rend la molécule de départ donnée par `value` (ou un dessin vide), et s'annule lui-même. Au clavier, dans la zone de dessin : Ctrl+Z (Cmd+Z) annule, Ctrl+Y ou Ctrl+Maj+Z rétablit. La flèche de la barre d'outils d'OpenChemLib, elle, n'annule que la dernière action.
+La flèche de la barre d'outils revient en arrière d'une action à chaque clic, autant de fois que nécessaire, jusqu'à la molécule de départ. La croix rouge rend la molécule de départ donnée par `value` (un dessin vide si l'exercice n'en donne pas), et s'annule elle-même avec la flèche. Au clavier, dans la zone de dessin : Ctrl+Z (Cmd+Z) annule, Ctrl+Y ou Ctrl+Maj+Z rétablit.
 
 ### Accessibilité
 
