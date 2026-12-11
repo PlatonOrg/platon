@@ -38,6 +38,9 @@ describe('ActivityController', () => {
     >
   >
   const req = { user: { id: 'teacher-1', role: UserRoles.teacher } } as IRequest
+  /** An activity as the service gives it, with the rights of the user computed on it. */
+  const withRights = (activity: Partial<ActivityEntity>, update: boolean): ActivityEntity =>
+    ({ ...activity, permissions: { answer: true, update, viewStats: update, viewResource: update } } as ActivityEntity)
   const studentReq = { user: { id: 'student-1', role: UserRoles.student } } as IRequest
 
   beforeEach(async () => {
@@ -88,30 +91,15 @@ describe('ActivityController', () => {
       expect(result.total).toBe(1)
     })
 
-    it('search devrait masquer le code de déblocage pour un étudiant', async () => {
-      activityService.search.mockResolvedValue([[{ id: 'a1', code: 'ABC123' } as ActivityEntity], 1])
+    it("search devrait masquer le code de déblocage des seules activités que l'utilisateur ne peut pas modifier", async () => {
+      activityService.search.mockResolvedValue([
+        [withRights({ id: 'a1', code: 'ABC123' }, false), withRights({ id: 'a2', code: 'DEF456' }, true)],
+        2,
+      ])
 
       const result = await controller.search(studentReq, 'course-1')
 
-      expect(result.resources[0].code).toBeUndefined()
-    })
-
-    it('search masque le code si le rôle teacher plateforme est rétrogradé dans le cours', async () => {
-      activityService.search.mockResolvedValue([[{ id: 'a1', code: 'ABC123' } as ActivityEntity], 1])
-
-      const result = await controller.search(req, 'course-1')
-
-      expect(permissionsService.hasCourseWritePermission).toHaveBeenCalledWith('course-1', req)
-      expect(result.resources[0].code).toBeUndefined()
-    })
-
-    it('search devrait conserver le code de déblocage pour un rédacteur effectif du cours', async () => {
-      permissionsService.hasCourseWritePermission.mockResolvedValue(true)
-      activityService.search.mockResolvedValue([[{ id: 'a1', code: 'ABC123' } as ActivityEntity], 1])
-
-      const result = await controller.search(req, 'course-1')
-
-      expect(result.resources[0].code).toBe('ABC123')
+      expect(result.resources.map((resource) => resource.code)).toEqual([undefined, 'DEF456'])
     })
   })
 
@@ -140,19 +128,20 @@ describe('ActivityController', () => {
       expect(result.resource.id).toBe('activity-1')
     })
 
-    it('devrait masquer le code de déblocage pour un étudiant', async () => {
-      const activity = { id: 'activity-1', code: 'ABC123' } as ActivityEntity
-      activityService.findByCourseId.mockResolvedValue(Optional.of(activity))
+    it("devrait masquer le code de déblocage à qui ne peut pas modifier l'activité", async () => {
+      activityService.findByCourseId.mockResolvedValue(
+        Optional.of(withRights({ id: 'activity-1', code: 'ABC123' }, false))
+      )
 
       const result = await controller.find(studentReq, 'course-1', 'activity-1')
 
       expect(result.resource.code).toBeUndefined()
     })
 
-    it('devrait conserver le code de déblocage pour un rédacteur effectif du cours', async () => {
-      permissionsService.hasCourseWritePermission.mockResolvedValue(true)
-      const activity = { id: 'activity-1', code: 'ABC123' } as ActivityEntity
-      activityService.findByCourseId.mockResolvedValue(Optional.of(activity))
+    it("devrait conserver le code de déblocage pour qui peut modifier l'activité (son créateur ou un enseignant du cours)", async () => {
+      activityService.findByCourseId.mockResolvedValue(
+        Optional.of(withRights({ id: 'activity-1', code: 'ABC123' }, true))
+      )
 
       const result = await controller.find(req, 'course-1', 'activity-1')
 

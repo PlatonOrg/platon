@@ -82,6 +82,26 @@ export class ActivityService {
     return !!user && (await this.courseMemberService.hasWritePermission(courseId, user))
   }
 
+  /**
+   * Who may change an activity: its creator, whatever their role in the course, and who may change
+   * its course. `courseRights` shares the course part between the activities of one list.
+   */
+  async hasWritePermission(
+    activity: Pick<ActivityEntity, 'courseId' | 'creatorId'>,
+    user?: User,
+    courseRights = new Map<string, Promise<boolean>>()
+  ): Promise<boolean> {
+    if (!user) return false
+    if (activity.creatorId === user.id) return true
+
+    let right = courseRights.get(activity.courseId)
+    if (!right) {
+      right = this.courseMemberService.hasWritePermission(activity.courseId, user)
+      courseRights.set(activity.courseId, right)
+    }
+    return right
+  }
+
   /** true if activity or section is hidden. */
   async isHidden(activityId: string): Promise<boolean> {
     const count = await this.repository
@@ -93,12 +113,13 @@ export class ActivityService {
     return count > 0
   }
 
-  private applyVisibility(qb: SelectQueryBuilder<ActivityEntity>): void {
-    // LEFT JOIN if activity without section
-    // COALESCE NULL value are set to not hidden
-    qb.leftJoin('activity.section', 'section')
-      .andWhere('COALESCE(activity.hidden, false) = false')
-      .andWhere('COALESCE(section.hidden, false) = false')
+  /** Keeps the activities that are not hidden, nor their section, and those the user created. */
+  private applyVisibility(qb: SelectQueryBuilder<ActivityEntity>, userId: string): void {
+    // LEFT JOIN for an activity without section; COALESCE reads a NULL flag as not hidden.
+    qb.leftJoin('activity.section', 'section').andWhere(
+      '((COALESCE(activity.hidden, false) = false AND COALESCE(section.hidden, false) = false) OR activity.creator_id = :creatorId)',
+      { creatorId: userId }
+    )
   }
 
   async search(courseId: string, filters?: ActivityFilters): Promise<[ActivityEntity[], number]> {
@@ -117,7 +138,7 @@ export class ActivityService {
     if (filters?.challenge != null) {
       qb.andWhere(`is_challenge = :isChallenge`, { isChallenge: !!filters.challenge })
     }
-    if (!canSeeHidden) this.applyVisibility(qb)
+    if (!canSeeHidden) this.applyVisibility(qb, user.id)
 
     qb.orderBy('activity.createdAt')
 
@@ -139,9 +160,7 @@ export class ActivityService {
       throw new NotFoundResponse(`Activity ${id} not found.`)
     }
 
-    // check user role in the course and not his general role on the plateform
-    const hasWriteRight = await this.courseMemberService.hasWritePermission(activity.courseId, user)
-    if (!hasWriteRight) {
+    if (!(await this.hasWritePermission(activity, user))) {
       if (await this.isHidden(id)) throw new NotFoundResponse(`Activity ${id} not found.`)
       const [isInGroup, isMember, numGroups] = await Promise.all([
         this.activityGroupService.isUserInActivityGroup(id, user.id),
@@ -195,7 +214,7 @@ export class ActivityService {
     const qb = this.createQueryBuilder(courseId, user, canSeeHidden)
     qb.andWhere(`activity.id = :id`, { id: activityId })
 
-    if (!canSeeHidden) this.applyVisibility(qb)
+    if (!canSeeHidden) this.applyVisibility(qb, user.id)
 
     const activity = await qb.getOne()
     if (!activity) {
@@ -580,25 +599,17 @@ export class ActivityService {
         })
       : []
 
-    // Check write permission only once per course
     const user = this.request.user
-    const courseIds = Array.from(new Set(activities.map((activity) => activity.courseId)))
-
-    const writePermissionEntries = await Promise.all(
-      courseIds.map(async (courseId) => {
-        const canWrite = !!user && (await this.courseMemberService.hasWritePermission(courseId, user))
-
-        return [courseId, canWrite] as const
-      })
+    const courseRights = new Map<string, Promise<boolean>>()
+    const writePermissions = await Promise.all(
+      activities.map((activity) => this.hasWritePermission(activity, user, courseRights))
     )
 
-    const writePermissionByCourse = new Map(writePermissionEntries)
-
-    activities.forEach((activity) => {
+    activities.forEach((activity, index) => {
       const title = activity.source.variables.title as string
       const exerciseGroups = normalizeExerciseGroups(activity.source.variables.exerciseGroups)
 
-      const hasWritePermission = writePermissionByCourse.get(activity.courseId) ?? false
+      const hasWritePermission = writePermissions[index]
 
       Object.assign(activity, {
         state: calculateActivityOpenState(activity),

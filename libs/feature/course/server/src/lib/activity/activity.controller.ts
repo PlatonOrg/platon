@@ -32,7 +32,7 @@ export class ActivityController {
   ): Promise<ListResponse<ActivityDTO>> {
     const [items, total] = await this.activityService.search(courseId, filters)
     const resources = Mapper.mapAll(items, ActivityDTO)
-    await this.hideCodeFromNonWriters(resources, courseId, req)
+    this.hideCodeFromNonWriters(resources)
     return new ListResponse({
       total,
       resources,
@@ -62,14 +62,15 @@ export class ActivityController {
 
     await this.permissionsService.ensureActivityReadPermission(activity, req)
     const resource = Mapper.map(activity, ActivityDTO)
-    await this.hideCodeFromNonWriters([resource], courseId, req)
+    this.hideCodeFromNonWriters([resource])
     return new ItemResponse({ resource })
   }
 
-  // Le code de déblocage est réservé aux utilisateurs ayant effectivement le droit d'écriture (prof du cours / admin).
-  private async hideCodeFromNonWriters(resources: ActivityDTO[], courseId: string, req: IRequest): Promise<void> {
-    if (await this.permissionsService.hasCourseWritePermission(courseId, req)) return
-    resources.forEach((resource) => delete (resource as { code?: string }).code)
+  /** The unlock code is shown only to who may change the activity, as computed by the service. */
+  private hideCodeFromNonWriters(resources: ActivityDTO[]): void {
+    resources
+      .filter((resource) => !resource.permissions?.update)
+      .forEach((resource) => delete (resource as { code?: string }).code)
   }
 
   @Post()

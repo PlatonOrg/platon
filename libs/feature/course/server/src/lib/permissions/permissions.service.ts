@@ -61,9 +61,9 @@ export class CoursePermissionsService {
   }
 
   /**
-   * An activity is read by who may change its course, and by its members when it is not hidden, at
-   * any date: a planned activity shows its countdown, a closed one the answers. The player refuses
-   * the answers out of the dates of each person.
+   * An activity is read by who may change it (`ActivityService.hasWritePermission`), and by its
+   * members when it is not hidden, at any date: a planned activity shows its countdown, a closed one
+   * the answers. The player refuses the answers out of the dates of each person.
    */
   async ensureActivityReadPermission(activity: string | ActivityEntity, req: IRequest): Promise<void> {
     if (!req.user) {
@@ -77,10 +77,8 @@ export class CoursePermissionsService {
           )
         : activity
 
-    const hasWriteAccess = await this.courseMemberService.hasWritePermission(activityEntity.courseId, req.user)
-
-    if (hasWriteAccess) {
-      return // teacher or admin
+    if (await this.activityService.hasWritePermission(activityEntity, req.user)) {
+      return
     }
 
     if (await this.activityService.isHidden(activityEntity.id)) {
@@ -109,8 +107,9 @@ export class CoursePermissionsService {
             () => new NotFoundResponse(`Activity not found.`)
           )
         : activity
-    if (req.user && activityEntity.creatorId === req.user.id) return
-    await this.ensureCourseWritePermission(activityEntity.courseId, req)
+    if (!(await this.activityService.hasWritePermission(activityEntity, req.user))) {
+      throw new ForbiddenResponse('You cannot modify this activity')
+    }
   }
 
   private async groupOf(courseId: string, groupId: string): Promise<CourseGroupEntity> {

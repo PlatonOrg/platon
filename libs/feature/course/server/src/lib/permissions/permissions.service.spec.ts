@@ -17,7 +17,7 @@ describe('CoursePermissionsService', () => {
   let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let activityGroupService: jest.Mocked<Pick<ActivityGroupService, 'isUserInActivityGroup' | 'numberOfGroups'>>
   let courseGroupService: jest.Mocked<Pick<CourseGroupService, 'findInCourse'>>
-  let activityService: jest.Mocked<Pick<ActivityService, 'findByActivityId' | 'isHidden'>>
+  let activityService: jest.Mocked<Pick<ActivityService, 'findByActivityId' | 'isHidden' | 'hasWritePermission'>>
 
   const req = { user: { id: 'user-1', role: 'student' } } as IRequest
 
@@ -29,6 +29,7 @@ describe('CoursePermissionsService', () => {
     activityService = {
       findByActivityId: jest.fn(),
       isHidden: jest.fn().mockResolvedValue(false), // Par défaut, l'activité et sa section sont visibles.
+      hasWritePermission: jest.fn().mockResolvedValue(false),
     }
 
     const module = await Test.createTestingModule({
@@ -186,14 +187,14 @@ describe('CoursePermissionsService', () => {
       expect(activityMemberService.isMember).not.toHaveBeenCalled()
     })
 
-    it("devrait passer pour un utilisateur ayant les droits d'écriture sur le cours (court-circuité par hasWritePermission)", async () => {
-      const teacherReq = { user: { id: 'u1', role: 'teacher' } } as IRequest
+    it("devrait passer, même cachée, pour qui peut modifier l'activité (son créateur ou un enseignant du cours)", async () => {
+      activityService.hasWritePermission.mockResolvedValue(true)
+      activityService.isHidden.mockResolvedValue(true)
 
-      courseMemberService.hasWritePermission.mockResolvedValue(true)
+      await expect(service.ensureActivityReadPermission(activity, req)).resolves.toBeUndefined()
 
-      await expect(service.ensureActivityReadPermission(activity, teacherReq)).resolves.toBeUndefined()
-
-      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith(activity.courseId, teacherReq.user)
+      expect(activityService.hasWritePermission).toHaveBeenCalledWith(activity, req.user)
+      expect(activityService.isHidden).not.toHaveBeenCalled()
     })
 
     it('devrait passer si membre du groupe activité', async () => {
@@ -265,27 +266,22 @@ describe('CoursePermissionsService', () => {
       )
     })
 
-    it("devrait passer directement si l'utilisateur est le créateur de l'activité", async () => {
+    it("devrait passer pour qui peut modifier l'activité (son créateur ou un enseignant du cours)", async () => {
       const activity = { id: 'activity-1', courseId: 'course-1', creatorId: 'user-1' } as ActivityEntity
+      activityService.hasWritePermission.mockResolvedValue(true)
 
       await expect(service.ensureActivityWritePermission(activity, req)).resolves.toBeUndefined()
-      expect(courseMemberService.hasWritePermission).not.toHaveBeenCalled()
+      expect(activityService.hasWritePermission).toHaveBeenCalledWith(activity, req.user)
     })
 
-    it('devrait déléguer à ensureCourseWritePermission si pas créateur', async () => {
-      const activity = { id: 'activity-1', courseId: 'course-1', creatorId: 'someone-else' } as ActivityEntity
-      courseMemberService.hasWritePermission.mockResolvedValue(true)
-
-      await expect(service.ensureActivityWritePermission(activity, req)).resolves.toBeUndefined()
-      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith('course-1', req.user)
-    })
-
-    it("devrait résoudre l'activité par id puis vérifier la permission d'écriture cours", async () => {
+    it("devrait résoudre l'activité par id puis refuser qui ne peut pas la modifier", async () => {
       const activity = { id: 'activity-1', courseId: 'course-1', creatorId: 'someone-else' } as ActivityEntity
       activityService.findByActivityId.mockResolvedValue(Optional.of(activity))
-      courseMemberService.hasWritePermission.mockResolvedValue(false)
 
-      await expect(service.ensureActivityWritePermission('activity-1', req)).rejects.toBeInstanceOf(ForbiddenResponse)
+      await expect(service.ensureActivityWritePermission('activity-1', req)).rejects.toMatchObject({
+        message: 'You cannot modify this activity',
+      })
+      expect(activityService.hasWritePermission).toHaveBeenCalledWith(activity, req.user)
     })
   })
 })

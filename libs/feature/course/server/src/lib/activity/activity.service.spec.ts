@@ -142,8 +142,23 @@ describe('ActivityService', () => {
         { userId: 'user-1' }
       )
       expect(qb.leftJoin).toHaveBeenCalledWith('activity.section', 'section')
-      expect(qb.andWhere).toHaveBeenCalledWith('COALESCE(activity.hidden, false) = false')
-      expect(qb.andWhere).toHaveBeenCalledWith('COALESCE(section.hidden, false) = false')
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        '((COALESCE(activity.hidden, false) = false AND COALESCE(section.hidden, false) = false) OR activity.creator_id = :creatorId)',
+        { creatorId: 'user-1' }
+      )
+    })
+
+    it("devrait donner au créateur les droits d'écriture sur son activité, sans droit d'écriture sur le cours", async () => {
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      const own = buildActivity({ creatorId: 'user-1' })
+      const other = buildActivity({ id: 'activity-2', creatorId: 'someone-else' })
+      qb.getManyAndCount.mockResolvedValue([[own, other], 2])
+      repository.createQueryBuilder.mockReturnValue(qb)
+
+      await service.search('course-1')
+
+      expect(own.permissions).toEqual({ answer: true, update: true, viewStats: true, viewResource: true })
+      expect(other.permissions).toEqual({ answer: true, update: false, viewStats: false, viewResource: false })
     })
 
     it('ne recalcule le droit d’écriture qu’une fois par cours pour une liste d’activités', async () => {
@@ -202,6 +217,25 @@ describe('ActivityService', () => {
     })
   })
 
+  describe('hasWritePermission', () => {
+    it("devrait accorder l'écriture au créateur de l'activité sans lire ses droits sur le cours", async () => {
+      await expect(service.hasWritePermission(buildActivity({ creatorId: 'user-1' }), request.user)).resolves.toBe(true)
+      expect(courseMemberService.hasWritePermission).not.toHaveBeenCalled()
+    })
+
+    it("devrait suivre le droit d'écriture sur le cours pour un autre utilisateur", async () => {
+      courseMemberService.hasWritePermission.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+      await expect(service.hasWritePermission(buildActivity(), request.user)).resolves.toBe(true)
+      await expect(service.hasWritePermission(buildActivity(), request.user)).resolves.toBe(false)
+      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith('course-1', request.user)
+    })
+
+    it("devrait refuser l'écriture sans utilisateur", async () => {
+      await expect(service.hasWritePermission(buildActivity(), undefined)).resolves.toBe(false)
+    })
+  })
+
   describe('findByIdForUser', () => {
     it("devrait lever une NotFoundResponse si l'activité n'existe pas", async () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
@@ -211,16 +245,14 @@ describe('ActivityService', () => {
       await expect(service.findByIdForUser('activity-1', request.user)).rejects.toBeInstanceOf(NotFoundResponse)
     })
 
-    it("ne devrait pas autoriser le créateur de l'activité s'il a le rôle 'student'", async () => {
+    it("devrait autoriser le créateur de l'activité, même cachée et même sans droit d'écriture sur le cours", async () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
-      const activity = buildActivity({ creatorId: 'user-1' })
+      const activity = buildActivity({ creatorId: 'user-1', hidden: true })
       qb.getOne.mockResolvedValue(activity)
       repository.createQueryBuilder.mockReturnValue(qb)
-      activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
-      activityMemberService.isMember.mockResolvedValue(false)
-      activityGroupService.numberOfGroups.mockResolvedValue(0)
 
-      await expect(service.findByIdForUser('activity-1', request.user)).rejects.toBeInstanceOf(ForbiddenResponse)
+      await expect(service.findByIdForUser('activity-1', request.user)).resolves.toBe(activity)
+      expect(activityMemberService.isMember).not.toHaveBeenCalled()
     })
 
     it('devrait autoriser un éditeur du cours même sans appartenance à l’activité', async () => {
