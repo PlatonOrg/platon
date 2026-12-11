@@ -12,14 +12,14 @@ export interface chemistryInputState extends IWebComponent {
 
 export const chemistryInputComponentDefinition = defineWebComponent({
   type: WebComponentTypes.form,
-  name: 'chemistryInput',
+  name: 'ChemistryInput',
   selector: 'wc-chemistry-input',
   description:
     "Champ de saisie d'une formule ou d'une équation chimique en texte brut (H2O, SO4^2-, CH4 + 2O2 -> CO2 + 2H2O). Affiche un aperçu avec indices et charges et signale une saisie mal formée pendant la frappe, sans bloquer l'envoi, la correction reste celle du grader.",
   schema: {
     $schema: 'http://json-schema.org/draft-07/schema',
     type: 'object',
-    title: 'chemistryInput',
+    title: 'ChemistryInput',
     properties: {
       value: {
         type: 'string',
