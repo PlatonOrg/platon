@@ -29,6 +29,7 @@ jobs:
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
       branch: ${{ steps.check.outputs.branch }}
+      branch_tag: ${{ steps.check.outputs.branch_tag }}
       short_sha: ${{ steps.check.outputs.short_sha }}
       full_sha: ${{ steps.check.outputs.full_sha }}
       image_name: ${{ steps.check.outputs.image_name }}
@@ -75,6 +76,8 @@ jobs:
 
           echo "should_build=$should_build" >> $GITHUB_OUTPUT
           echo "branch=$branch" >> $GITHUB_OUTPUT
+          # A Docker tag only allows [A-Za-z0-9_.-]: feat/chem-input becomes feat-chem-input
+          echo "branch_tag=$(echo "$branch" | sed 's/[^A-Za-z0-9_.-]/-/g')" >> $GITHUB_OUTPUT
           echo "short_sha=$short_sha" >> $GITHUB_OUTPUT
           echo "full_sha=$full_sha" >> $GITHUB_OUTPUT
 
@@ -181,7 +184,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ needs.check-conditions.outputs.image_name }}:${{ needs.check-conditions.outputs.short_sha }}-fe
-            ${{ env.REGISTRY }}/${{ needs.check-conditions.outputs.image_name }}:${{ needs.check-conditions.outputs.branch }}-fe-latest
+            ${{ env.REGISTRY }}/${{ needs.check-conditions.outputs.image_name }}:${{ needs.check-conditions.outputs.branch_tag }}-fe-latest
           cache-from: type=gha
           # The token of a merged pull request cannot write the cache, and a cache that cannot be written must
           # not fail a release
@@ -194,7 +197,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ needs.check-conditions.outputs.image_name }}
           tags: |
             type=raw,value=${{ needs.check-conditions.outputs.short_sha }}
-            type=raw,value=${{ needs.check-conditions.outputs.branch }}-latest
+            type=raw,value=${{ needs.check-conditions.outputs.branch_tag }}-latest
             type=raw,value=latest,enable=${{ needs.check-conditions.outputs.branch == 'main' }}
 
       - name: Build and push Docker image (production)
