@@ -131,3 +131,63 @@ describe('activityDatesFor', () => {
     expect(activityDatesFor(activity, subject(['m1'], ['g1']))).toBeNull()
   })
 })
+
+describe('activityDatesFor, between several periods that name the person', () => {
+  const NOW = new Date('2026-01-15T12:00:00Z')
+  const named = (start?: string, end?: string) => period(dates(start, end), members('m1'))
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('keeps the period open now over a later one', () => {
+    const activity = restricted(named('2026-02-01T00:00:00Z'), named('2026-01-10T00:00:00Z', '2026-01-20T00:00:00Z'))
+
+    expect(activityDatesFor(activity, subject(['m1']))).toEqual({
+      openAt: new Date('2026-01-10T00:00:00Z'),
+      closeAt: new Date('2026-01-20T00:00:00Z'),
+    })
+  })
+
+  it('keeps the next period to open once the earlier one has ended', () => {
+    const activity = restricted(
+      named('2026-01-01T00:00:00Z', '2026-01-10T00:00:00Z'),
+      named('2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z'),
+      named('2026-02-01T00:00:00Z', '2026-02-15T00:00:00Z')
+    )
+
+    expect(activityDatesFor(activity, subject(['m1']))).toEqual({
+      openAt: new Date('2026-02-01T00:00:00Z'),
+      closeAt: new Date('2026-02-15T00:00:00Z'),
+    })
+  })
+
+  it('keeps the period that ended last once all have ended', () => {
+    const activity = restricted(
+      named('2026-01-01T00:00:00Z', '2026-01-14T00:00:00Z'),
+      named('2026-01-05T00:00:00Z', '2026-01-10T00:00:00Z')
+    )
+
+    expect(activityDatesFor(activity, subject(['m1']))).toEqual({
+      openAt: new Date('2026-01-01T00:00:00Z'),
+      closeAt: new Date('2026-01-14T00:00:00Z'),
+    })
+  })
+
+  it('skips a period that closes before it opens', () => {
+    const activity = restricted(
+      named('2026-01-10T00:00:00Z', '2026-01-01T00:00:00Z'),
+      named('2026-02-01T00:00:00Z', '2026-02-15T00:00:00Z')
+    )
+
+    expect(activityDatesFor(activity, subject(['m1']))).toEqual({
+      openAt: new Date('2026-02-01T00:00:00Z'),
+      closeAt: new Date('2026-02-15T00:00:00Z'),
+    })
+  })
+})

@@ -61,7 +61,7 @@ describe('ActivityService', () => {
     activityMemberService = { isMember: jest.fn() }
     courseMemberService = { hasWritePermission: jest.fn().mockResolvedValue(false) }
     activityDatesService = {
-      updateActivitiesDates: jest.fn().mockResolvedValue({ start: undefined, end: undefined }),
+      updateActivitiesDates: jest.fn().mockResolvedValue(undefined),
       reopenOrCloseAllRestrictions: jest.fn().mockResolvedValue(undefined),
     }
     activityGroupService = { isUserInActivityGroup: jest.fn(), numberOfGroups: jest.fn() }

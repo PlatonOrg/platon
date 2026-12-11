@@ -298,7 +298,7 @@ describe('PlayerService', () => {
       const activity = createMockActivityEntity()
       const activitySession = createMockActivitySession({ activity })
       sessionService.findUserActivity.mockResolvedValue(activitySession as any)
-      activityService.updateActivitiesDates.mockResolvedValue({ start: undefined, end: undefined })
+      activityService.updateActivitiesDates.mockResolvedValue(undefined)
 
       const user = createUserEntity()
       const mockReq = { user: user } as unknown as IRequest
@@ -317,7 +317,7 @@ describe('PlayerService', () => {
       activityService.findByIdForUser.mockResolvedValue(activity as any)
       sessionService.create.mockResolvedValue(activitySession as any)
       sessionService.update.mockResolvedValue(undefined)
-      activityService.updateActivitiesDates.mockResolvedValue({ start: undefined, end: undefined })
+      activityService.updateActivitiesDates.mockResolvedValue(undefined)
 
       const user = createUserEntity()
       const mockReq = { user: user } as unknown as IRequest
@@ -344,7 +344,7 @@ describe('PlayerService', () => {
       const activity = createMockActivityEntity({ ignoreRestrictions: false })
       const activitySession = createMockActivitySession({ activity })
       sessionService.findUserActivity.mockResolvedValue(activitySession as any)
-      activityService.updateActivitiesDates.mockResolvedValue({ start: undefined, end: undefined })
+      activityService.updateActivitiesDates.mockResolvedValue(undefined)
 
       const user = createUserEntity()
       const mockReq = { user: user } as unknown as IRequest

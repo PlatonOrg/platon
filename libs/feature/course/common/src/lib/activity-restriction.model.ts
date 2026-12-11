@@ -55,7 +55,7 @@ const toDate = (value?: Date | string | null): Date | undefined => {
     return undefined
   }
 
-  const date = value instanceof Date ? new Date(value) : new Date(value)
+  const date = new Date(value)
 
   return Number.isNaN(date.getTime()) ? undefined : date
 }
@@ -144,13 +144,12 @@ export const activityDateRangesFor = (
 }
 
 /**
- * Returns the most relevant date range for the subject.
+ * The date range of an activity for the subject:
  *
- * - First, returns a currently open range.
- * - Otherwise, returns the nearest valid future range.
- * - Returns null if no accessible range exists.
- *
- * This function keeps its original single-range return type for existing callers.
+ * - A range open now.
+ * - Otherwise, the next range to open.
+ * - Otherwise, the range that ended last.
+ * - `null` when no period concerns the subject. A range that closes before it opens is skipped.
  */
 export const activityDatesFor = (
   activity: {
@@ -177,7 +176,7 @@ export const activityDatesFor = (
 
   const validRanges = ranges.filter(isValidRange)
 
-  // 1. Currently open
+  // 1. A range open now
   const currentRange = validRanges
     .filter((range) => {
       const start = getStart(range)
@@ -191,7 +190,7 @@ export const activityDatesFor = (
     return currentRange
   }
 
-  // 2. closest next opening range
+  // 2. The next range to open
   const nextRange = validRanges
     .filter((range) => {
       const start = getStart(range)
@@ -203,13 +202,13 @@ export const activityDatesFor = (
     return nextRange
   }
 
-  // 3. last opening range
+  // 3. The range that ended last
   const lastRange = validRanges
     .filter((range) => {
       const end = getEnd(range)
       return end !== undefined && end < now
     })
-    .sort((a, b) => (getStart(b) ?? -Infinity) - (getStart(a) ?? -Infinity))[0]
+    .sort((a, b) => getEnd(b)! - getEnd(a)!)[0]
 
   return lastRange ?? null
 }

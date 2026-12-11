@@ -661,13 +661,8 @@ export class ActivityService {
       .andWhere('activityGroup.activity_id = activity.id')
   }
 
-  /**
-   * Met à jour les dates d'ouverture et de fermeture des activités en fonction des restrictions
-   * @param activities Liste des activités à mettre à jour
-   */
-  async updateActivitiesDates(
-    activities: ActivityEntity[]
-  ): Promise<{ start: Date | undefined; end: Date | undefined }> {
+  /** Sets on each activity the dates of the person of the request, from its restrictions. */
+  async updateActivitiesDates(activities: ActivityEntity[]): Promise<void> {
     return this.activityDatesService.updateActivitiesDates(activities)
   }
 
