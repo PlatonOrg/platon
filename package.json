@@ -300,7 +300,7 @@
     "ngx-pipes": "^3.2.2",
     "nodemailer": "^7.0.3",
     "nunjucks": "^3.2.4",
-    "openchemlib": "^9.26.0",
+    "openchemlib": "9.26.0",
     "papaparse": "^5.7.0",
     "passport": "^0.6.0",
     "passport-anonymous": "^1.0.1",

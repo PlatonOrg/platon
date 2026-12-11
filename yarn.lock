@@ -28435,7 +28435,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openchemlib@npm:^9.26.0":
+"openchemlib@npm:9.26.0":
   version: 9.26.0
   resolution: "openchemlib@npm:9.26.0"
   checksum: 10c0/a18e0c08ed5672a2e5ef20e46d1525fc4395c413aaa5b8c10a6afe6517bc8d3db9d439356d2dee5529e11c929e3d2e71fe93b6c931eadf535554c448b1caf831
@@ -29845,7 +29845,7 @@ __metadata:
     nodemailer: "npm:^7.0.3"
     nunjucks: "npm:^3.2.4"
     nx: "npm:23.2.0"
-    openchemlib: "npm:^9.26.0"
+    openchemlib: "npm:9.26.0"
     papaparse: "npm:^5.7.0"
     passport: "npm:^0.6.0"
     passport-anonymous: "npm:^1.0.1"
