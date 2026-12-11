@@ -46,6 +46,10 @@ Matrix
 Créer un exercice de calcul matriciel où les étudiants doivent effectuer des opérations telles que l'addition ou la multiplication de matrices. Matrix
 Concevoir un problème de résolution de systèmes d'équations linéaires où les étudiants doivent entrer les coefficients dans une matrice. Matrix
 Mettre en place une activité sur les transformations géométriques, où les étudiants doivent manipuler une matrice pour effectuer une rotation ou un redimensionnement. Matrix
+MoleculeEditor
+Faire dessiner la formule développée d'une molécule nommée dans l'énoncé (éthanol, acide acétique) et la comparer à la molécule attendue. MoleculeEditor
+Faire dessiner un ion avec ses charges (ion acétate, ion ammonium) ou un isomère d'une formule brute donnée. MoleculeEditor
+Afficher une molécule en lecture seule dans l'énoncé ou dans la correction d'un exercice de chimie organique. MoleculeEditor
 Picker
 Élaborer un exercice où les étudiants doivent sélectionner une catégorie parmi une liste prédéfinie. Picker
 Créer une activité où les étudiants doivent choisir une unité de mesure appropriée pour une quantité donnée. Picker

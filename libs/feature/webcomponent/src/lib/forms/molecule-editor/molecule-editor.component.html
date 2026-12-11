@@ -1,0 +1,64 @@
+<div class="molecule-editor" [class.disabled]="state.disabled">
+  <!-- OpenChemLib draws in this element: Angular never renders anything into it -->
+  <div
+    #canvas
+    class="canvas"
+    translate="no"
+    [style.height]="state.height"
+    [attr.role]="state.disabled ? 'img' : 'group'"
+    [attr.aria-label]="state.disabled ? label : 'Éditeur de molécule'"
+    [attr.aria-describedby]="state.disabled ? null : state.textInput ? helpId + ' ' + keyboardHelpId : helpId"
+  ></div>
+
+  @if (status === 'loading') {
+  <p class="status" role="status">Chargement de l'éditeur de molécules…</p>
+  } @else if (status === 'error') {
+  <p class="status error" role="alert">L'éditeur de molécules n'a pas pu être chargé. Rechargez la page.</p>
+  }
+
+  <div class="details">
+    @if (formula.length) {
+    <p class="formula">
+      <span class="label">Formule brute</span>
+      <span class="value" translate="no">
+        @for (part of formula; track $index) { @switch (part.kind) { @case ('sub') {<sub>{{ part.text }}</sub
+        >} @case ('sup') {<sup>{{ part.text }}</sup
+        >} @default {<span>{{ part.text }}</span
+        >} } }
+      </span>
+    </p>
+    } @if (state.textInput) {
+    <label class="smiles">
+      <span class="label">SMILES</span>
+      <input
+        #field
+        type="text"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        translate="no"
+        [value]="smilesText"
+        [readOnly]="state.disabled"
+        [disabled]="status !== 'ready'"
+        [attr.aria-describedby]="message ? messageId : null"
+        (change)="onText(field.value)"
+        (keydown.enter)="onText(field.value)"
+      />
+    </label>
+    }
+  </div>
+
+  @if (!state.disabled) {
+  <p class="help" [id]="helpId">
+    Dessinez à la souris ou au doigt : choisissez un outil à gauche, puis cliquez ou touchez la zone de dessin.
+  </p>
+  } @if (!state.disabled && state.textInput) {
+  <p class="help" [id]="keyboardHelpId">
+    Au clavier, saisissez la molécule en SMILES dans le champ, puis validez avec Entrée.
+  </p>
+  }
+
+  <p class="message" [id]="messageId" aria-live="polite" [class.error]="!!message">{{ message }}</p>
+</div>
+<wc-base [(state)]="state"></wc-base>

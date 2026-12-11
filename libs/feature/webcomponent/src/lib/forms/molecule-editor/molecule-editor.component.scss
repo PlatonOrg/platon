@@ -1,0 +1,93 @@
+:host {
+  display: block;
+}
+
+.molecule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.canvas {
+  position: relative;
+  width: 100%;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid var(--brand-border-color, #d9d9d9);
+  border-radius: 4px;
+  // the editor of OpenChemLib paints its own white background
+  background-color: #fff;
+}
+
+.status {
+  margin: 0;
+  color: var(--brand-text-secondary);
+
+  &.error {
+    color: var(--brand-color-error, #d32f2f);
+  }
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+
+.label {
+  margin-right: 0.5rem;
+  font-size: 0.85em;
+  color: var(--brand-text-secondary);
+}
+
+.formula {
+  margin: 0;
+
+  .value {
+    font-size: 1.1rem;
+  }
+}
+
+.smiles {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.375rem 0.5rem;
+    font-family: monospace;
+    font-size: 1rem;
+    color: inherit;
+    background-color: var(--brand-background-components);
+    border: 1px solid var(--brand-border-color, #d9d9d9);
+    border-radius: 4px;
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-color-primary, #1677ff);
+      outline-offset: 1px;
+    }
+
+    &[readonly] {
+      border-style: dashed;
+    }
+  }
+}
+
+.help {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--brand-text-secondary);
+}
+
+.message {
+  min-height: 1.2em;
+  margin: 0;
+  font-size: 0.85em;
+
+  &.error {
+    color: var(--brand-color-error, #d32f2f);
+  }
+}

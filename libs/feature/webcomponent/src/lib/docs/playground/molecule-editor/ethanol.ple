@@ -1,0 +1,76 @@
+# Dessiner une molécule : le grader compare la molécule de l'élève à la molécule attendue
+sandbox = "python"
+
+title = "Formule développée de l'éthanol"
+
+molecule = :wc-molecule-editor
+
+# la correction : la même molécule, en lecture seule
+correction = :wc-molecule-editor
+correction.value = "CCO"
+correction.disabled = true
+correction.height = "220px"
+
+statement ==
+Dessinez la molécule d'**éthanol**, de formule brute $C_2H_6O$.
+
+Les hydrogènes portés par les carbones et l'oxygène sont ajoutés automatiquement : dessinez seulement les atomes lourds et les liaisons.
+==
+
+form ==
+{{ molecule }}
+==
+
+grader == #!lang=py
+# La molécule attendue, sous les deux formes que le grader sait comparer :
+# - le SMILES, que RDKit remet en forme canonique s'il est installé dans la sandbox ;
+# - l'idcode OpenChemLib, canonique lui aussi, calculé par le composant : sans RDKit, il suffit
+#   de le comparer. Pour l'obtenir, dessinez la molécule dans le playground du composant et
+#   copiez la propriété « idcode » de l'état.
+ATTENDU_SMILES = "CCO"
+ATTENDU_IDCODE = "eMHAIh@"
+ATTENDU_FORMULE = "C2H6O"
+
+
+def smiles_canonique(smiles):
+    """Le SMILES canonique de RDKit, ou None si RDKit n'est pas installé."""
+    try:
+        from rdkit import Chem
+    except ImportError:
+        return None
+    mol = Chem.MolFromSmiles(smiles or "")
+    return Chem.MolToSmiles(mol) if mol is not None else ""
+
+
+def meme_molecule(reponse):
+    attendu = smiles_canonique(ATTENDU_SMILES)
+    if attendu is not None:
+        return smiles_canonique(reponse.get("smiles")) == attendu
+    return reponse.get("idcode") == ATTENDU_IDCODE
+
+
+if not molecule.get("isFilled"):
+    grade = -2  # une note négative ne compte pas la soumission comme une tentative
+    feedback = {"type": "warning", "content": "Dessinez une molécule avant de valider."}
+elif meme_molecule(molecule):
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo, c'est l'éthanol : $CH_3-CH_2-OH$."}
+elif molecule.get("formula") == ATTENDU_FORMULE:
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "La formule brute est la bonne, mais ce n'est pas l'éthanol : vous avez dessiné un isomère. Où est le groupe hydroxyle ?",
+    }
+else:
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "Ce n'est pas la bonne molécule : votre dessin a pour formule brute " + (molecule.get("formula") or "?") + ".",
+    }
+==
+
+solution ==
+L'éthanol porte un groupe hydroxyle $-OH$ au bout d'une chaîne de deux carbones.
+
+{{ correction }}
+==

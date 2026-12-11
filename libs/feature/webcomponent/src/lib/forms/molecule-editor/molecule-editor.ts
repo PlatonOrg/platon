@@ -1,0 +1,74 @@
+import { defineWebComponent, IWebComponent, WebComponentTypes } from '../../web-component'
+
+export interface MoleculeEditorState extends IWebComponent {
+  value: string
+  smiles: string
+  idcode: string
+  formula: string
+  textInput: boolean
+  height: string
+  disabled: boolean
+}
+
+export const MoleculeEditorComponentDefinition = defineWebComponent({
+  type: WebComponentTypes.form,
+  name: 'MoleculeEditor',
+  selector: 'wc-molecule-editor',
+  description:
+    "Éditeur graphique de molécules : l'élève dessine une molécule (atomes, liaisons, charges) à la souris ou au doigt. La réponse est enregistrée en MOLfile, en SMILES canonique et en idcode OpenChemLib, que le grader compare à la molécule attendue.",
+  schema: {
+    $schema: 'http://json-schema.org/draft-07/schema',
+    type: 'object',
+    title: 'MoleculeEditor',
+    properties: {
+      value: {
+        type: 'string',
+        default: '',
+        description:
+          "La molécule : au départ, celle que donne l'exercice, en SMILES ou en MOLfile ; après une modification de l'élève, le MOLfile (V2000) de son dessin.",
+      },
+      smiles: {
+        type: 'string',
+        default: '',
+        readOnly: true,
+        description: 'Le SMILES canonique de la molécule (OpenChemLib), avec la stéréochimie.',
+      },
+      idcode: {
+        type: 'string',
+        default: '',
+        readOnly: true,
+        description:
+          "L'idcode OpenChemLib de la molécule : un identifiant canonique, le même pour deux dessins d'une même molécule.",
+      },
+      formula: {
+        type: 'string',
+        default: '',
+        readOnly: true,
+        description: 'La formule brute de la molécule (C2H6O).',
+      },
+      textInput: {
+        type: 'boolean',
+        default: true,
+        description:
+          'Afficher le champ SMILES sous le dessin : il suit le dessin et permet de saisir la molécule au clavier.',
+      },
+      height: {
+        type: 'string',
+        default: '400px',
+        description: "La hauteur de la zone de dessin (valeur CSS : '400px', '50vh').",
+      },
+      disabled: {
+        type: 'boolean',
+        default: false,
+        description: "Désactiver l'édition ? La molécule reste affichée, sans barre d'outils (correction).",
+      },
+    },
+  },
+  showcase: {
+    value: 'CC(=O)Oc1ccccc1C(=O)O',
+  },
+  playgrounds: {
+    'Dessiner une molécule': 'ethanol.ple',
+    'Dessiner un ion': 'acetate.ple',
+  },
+})

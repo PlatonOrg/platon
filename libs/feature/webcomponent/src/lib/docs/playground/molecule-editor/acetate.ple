@@ -1,0 +1,39 @@
+# Dessiner un ion : la charge fait partie de la molécule comparée
+sandbox = "python"
+
+title = "L'ion acétate"
+
+ion = :wc-molecule-editor
+ion.height = "320px"
+
+statement ==
+L'acide acétique $CH_3COOH$ perd un proton dans l'eau. Dessinez l'**ion acétate** obtenu, avec sa charge.
+
+Pour placer une charge, choisissez l'outil « + » ou « − » de la barre d'outils, puis touchez l'atome. Vous pouvez aussi écrire la molécule en SMILES dans le champ sous le dessin : une charge s'écrit entre crochets, `[O-]`.
+==
+
+form ==
+{{ ion }}
+==
+
+grader == #!lang=py
+# L'idcode OpenChemLib distingue l'ion de l'acide : la charge et l'hydrogène en moins changent la molécule.
+ATTENDU_IDCODE = "gC`a@erSM@@"
+ACIDE_IDCODE = "gC``@dfZ@@"
+
+if not ion.get("isFilled"):
+    grade = -2
+    feedback = {"type": "warning", "content": "Dessinez l'ion avant de valider."}
+elif ion.get("idcode") == ATTENDU_IDCODE:
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo : $CH_3COO^-$, la charge négative est portée par un oxygène."}
+elif ion.get("idcode") == ACIDE_IDCODE:
+    grade = 0
+    feedback = {"type": "error", "content": "C'est l'acide acétique : l'ion a perdu le proton du groupe $-OH$."}
+elif "^" not in (ion.get("formula") or ""):
+    grade = 0
+    feedback = {"type": "error", "content": "Votre molécule n'est pas chargée : un ion porte une charge."}
+else:
+    grade = 0
+    feedback = {"type": "error", "content": "Ce n'est pas l'ion acétate : votre dessin a pour formule " + ion.get("formula") + "."}
+==

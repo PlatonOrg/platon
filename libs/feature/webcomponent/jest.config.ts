@@ -4,6 +4,8 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/src/test-setup.ts'],
   coverageDirectory: '../../../coverage/libs/feature/webcomponent',
   transform: {
+    // OpenChemLib ships only an ES module: compiled to CommonJS for Jest, like the code of the library
+    '/node_modules/openchemlib/.+\\.js$': ['@swc/jest', { module: { type: 'commonjs' } }],
     '^.+\\.(ts|mjs|js|html)$': [
       'jest-preset-angular',
       {
@@ -12,7 +14,7 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: ['node_modules/(?!.*\\.mjs$)'],
+  transformIgnorePatterns: ['node_modules/(?!.*\\.mjs$|openchemlib/)'],
   snapshotSerializers: [
     'jest-preset-angular/build/serializers/no-ng-attributes',
     'jest-preset-angular/build/serializers/ng-snapshot',
