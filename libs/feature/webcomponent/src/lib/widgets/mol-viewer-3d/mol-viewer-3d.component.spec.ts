@@ -1,0 +1,218 @@
+import { Component, EventEmitter, Input, Output } from '@angular/core'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
+import * as OCL from 'openchemlib'
+import { loadOpenChemLib, loadOpenChemLibResources } from '../../shared/chemistry/openchemlib'
+import type { MolViewer3dState } from './mol-viewer-3d'
+import { MolViewer3dComponent } from './mol-viewer-3d.component'
+import { load3Dmol, type Dmol } from './mol-viewer-3d.loader'
+
+jest.mock('./mol-viewer-3d.loader', () => ({ load3Dmol: jest.fn() }))
+jest.mock('../../shared/chemistry/openchemlib', () => ({
+  ...jest.requireActual('../../shared/chemistry/openchemlib'),
+  loadOpenChemLib: jest.fn(),
+  loadOpenChemLibResources: jest.fn(),
+}))
+
+/** `wc-base` (the state editor of the debug mode) is not useful here and depends on Monaco. */
+@Component({ selector: 'wc-base', template: '' })
+class BaseStubComponent {
+  @Input() state: unknown
+  @Output() stateChange = new EventEmitter<unknown>()
+}
+
+/** jsdom has no WebGL: the viewer of 3Dmol is replaced by this one, which notes what it is asked to show. */
+class FakeViewer {
+  static instances: FakeViewer[] = []
+  readonly clear = jest.fn()
+  readonly addModel = jest.fn()
+  readonly setStyle = jest.fn()
+  readonly zoomTo = jest.fn()
+  readonly render = jest.fn()
+  readonly spin = jest.fn()
+  // the observers 3Dmol puts on its container
+  readonly divwatcher = { disconnect: jest.fn() }
+  readonly intwatcher = { disconnect: jest.fn() }
+
+  constructor(readonly element: HTMLElement, readonly config: Record<string, unknown>) {
+    FakeViewer.instances.push(this)
+  }
+
+  /** The molecule of the last model, read back by OpenChemLib. */
+  lastMolecule() {
+    const [data, format] = this.addModel.mock.lastCall ?? []
+    return format === 'mol' ? OCL.Molecule.fromMolfile(data) : undefined
+  }
+}
+
+const PDB_WATER = 'HETATM    1  O   HOH     1       0.000   0.000   0.000  1.00  0.00           O  \nEND\n'
+
+const FLAT_ETHANOL = `
+  manual
+
+  3  2  0  0  0  0  0  0  0  0999 V2000
+    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.8660    0.5000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.7321    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0  0  0  0
+  2  3  1  0  0  0  0
+M  END
+`
+
+describe('MolViewer3dComponent', () => {
+  let fixture: ComponentFixture<MolViewer3dComponent>
+  const createViewer = jest.fn(
+    (element: HTMLElement, config: Record<string, unknown>) => new FakeViewer(element, config)
+  )
+  const loadLibrary = load3Dmol as jest.MockedFunction<typeof load3Dmol>
+  const loadChemistry = loadOpenChemLib as jest.MockedFunction<typeof loadOpenChemLib>
+  const loadResources = loadOpenChemLibResources as jest.MockedFunction<typeof loadOpenChemLibResources>
+
+  beforeAll(() => {
+    OCL.Resources.registerFromNodejs()
+  })
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    FakeViewer.instances = []
+    loadLibrary.mockResolvedValue({ createViewer } as unknown as Dmol)
+    loadChemistry.mockResolvedValue(OCL)
+    loadResources.mockResolvedValue(undefined)
+  })
+
+  /** The drawing awaits native promises, which the zone does not track: a timer lets them all settle. */
+  async function stable() {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges()
+      await fixture.whenStable()
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+    fixture.detectChanges()
+  }
+
+  async function setup(state: Partial<MolViewer3dState>) {
+    await TestBed.configureTestingModule({ imports: [MolViewer3dComponent] })
+      .overrideComponent(MolViewer3dComponent, { set: { imports: [BaseStubComponent] } })
+      .compileComponents()
+    fixture = TestBed.createComponent(MolViewer3dComponent)
+    fixture.componentInstance.state = { format: 'smiles', style: 'ballstick', ...state } as MolViewer3dState
+    await stable()
+  }
+
+  async function change(state: Partial<MolViewer3dState>) {
+    Object.assign(fixture.componentInstance.state, state)
+    fixture.componentInstance.onChangeState()
+    await stable()
+  }
+
+  const viewer = () => FakeViewer.instances[0]
+  const status = () => (fixture.nativeElement as HTMLElement).querySelector('.status')?.textContent?.trim()
+
+  it('loads no library and shows nothing without a molecule', async () => {
+    await setup({ value: '' })
+    expect(loadLibrary).not.toHaveBeenCalled()
+    expect(createViewer).not.toHaveBeenCalled()
+    expect(status()).toBeUndefined()
+  })
+
+  it('computes the 3D geometry of a SMILES, hydrogens included', async () => {
+    await setup({ value: 'CCO' })
+    const molecule = viewer().lastMolecule()
+    expect(molecule?.is3D()).toBe(true)
+    expect(molecule?.getAllAtoms()).toBe(9)
+    expect(status()).toBeUndefined()
+  })
+
+  it('computes the 3D geometry of a flat MOLfile, such as the drawing of wc-molecule-editor', async () => {
+    await setup({ value: FLAT_ETHANOL, format: 'mol' })
+    const molecule = viewer().lastMolecule()
+    expect(molecule?.is3D()).toBe(true)
+    expect(molecule?.getAllAtoms()).toBe(9)
+  })
+
+  it('shows a PDB block as it is given', async () => {
+    await setup({ value: PDB_WATER, format: 'pdb' })
+    expect(loadChemistry).not.toHaveBeenCalled()
+    expect(viewer().addModel).toHaveBeenCalledWith(PDB_WATER, 'pdb')
+  })
+
+  it('draws with the chosen style on a transparent background, which lets the theme show', async () => {
+    await setup({ value: PDB_WATER, format: 'pdb', style: 'sphere' })
+    expect(createViewer).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ backgroundAlpha: 0 }))
+    expect(viewer().setStyle).toHaveBeenCalledWith({}, { sphere: {} })
+    expect(viewer().zoomTo).toHaveBeenCalled()
+    expect(viewer().render).toHaveBeenCalled()
+  })
+
+  it('names the molecule for a screen reader and under the view', async () => {
+    await setup({ value: 'c1ccccc1', label: 'benzène' })
+    const host = fixture.nativeElement as HTMLElement
+    expect(host.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Modèle 3D : benzène')
+    expect(host.querySelector('figcaption')?.textContent?.trim()).toBe('benzène')
+  })
+
+  it('explains an invalid SMILES, then shows the molecule once it is corrected', async () => {
+    await setup({ value: 'Xyz' })
+    expect(status()).toBe("Le SMILES « Xyz » n'est pas valide.")
+
+    await change({ value: 'O' })
+    expect(status()).toBeUndefined()
+    expect(viewer().lastMolecule()?.getAllAtoms()).toBe(3)
+  })
+
+  it('says so when the library cannot be loaded', async () => {
+    // a native rejected promise, as a failed `import()` gives
+    loadLibrary.mockImplementation(async () => {
+      throw new Error('offline')
+    })
+    await setup({ value: 'O' })
+    expect(status()).toBe("La vue 3D n'a pas pu se charger. Vérifiez la connexion, puis rechargez la page.")
+  })
+
+  it('reuses its viewer when the state changes', async () => {
+    await setup({ value: PDB_WATER, format: 'pdb' })
+    await change({ style: 'stick' })
+    expect(createViewer).toHaveBeenCalledTimes(1)
+    expect(viewer().setStyle).toHaveBeenLastCalledWith({}, { stick: { radius: 0.15 } })
+  })
+
+  it('keeps the last molecule asked when an earlier one finishes later', async () => {
+    let finishChemistry: (ocl: typeof OCL) => void = () => undefined
+    loadChemistry.mockReturnValueOnce(new Promise((resolve) => (finishChemistry = resolve)))
+    await TestBed.configureTestingModule({ imports: [MolViewer3dComponent] })
+      .overrideComponent(MolViewer3dComponent, { set: { imports: [BaseStubComponent] } })
+      .compileComponents()
+    fixture = TestBed.createComponent(MolViewer3dComponent)
+    fixture.componentInstance.state = { value: 'CCO', format: 'smiles' } as MolViewer3dState
+    fixture.detectChanges()
+
+    await change({ value: PDB_WATER, format: 'pdb' })
+    finishChemistry(OCL)
+    await stable()
+
+    expect(viewer().addModel).toHaveBeenCalledTimes(1)
+    expect(viewer().addModel).toHaveBeenLastCalledWith(PDB_WATER, 'pdb')
+  })
+
+  it('spins only when asked to, and never for a user who prefers less motion', async () => {
+    await setup({ value: PDB_WATER, format: 'pdb', spin: true })
+    expect(viewer().spin).toHaveBeenLastCalledWith('y')
+
+    const matchMedia = jest.fn(() => ({ matches: true } as MediaQueryList))
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: matchMedia })
+    try {
+      await change({ style: 'stick' })
+      expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+      expect(viewer().spin).toHaveBeenLastCalledWith(false)
+    } finally {
+      delete (window as Partial<Window>).matchMedia
+    }
+  })
+
+  it('stops the rotation and the observers of the viewer when it is removed', async () => {
+    await setup({ value: PDB_WATER, format: 'pdb', spin: true })
+    fixture.destroy()
+    expect(viewer().spin).toHaveBeenLastCalledWith(false)
+    expect(viewer().divwatcher.disconnect).toHaveBeenCalled()
+    expect(viewer().intwatcher.disconnect).toHaveBeenCalled()
+  })
+})

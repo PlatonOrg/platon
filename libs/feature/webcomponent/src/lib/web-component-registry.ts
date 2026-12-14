@@ -22,6 +22,7 @@ import { JsxComponentDefinition } from './forms/jsx/jsx'
 import { BindedBubblesComponentDefinition } from './forms/binded-bubbles/binded-bubbles'
 import { AutomatonViewerComponentDefinition } from './widgets/automaton-viewer/automaton-viewer'
 import { GraphViewerComponentDefinition } from './widgets/graph-viewer/graph-viewer'
+import { MolViewer3dComponentDefinition } from './widgets/mol-viewer-3d/mol-viewer-3d'
 import { MarkdownComponentDefinition } from './widgets/markdown/markdown'
 import { DragDropComponentDefinition } from './forms/drag-drop/drag-drop'
 import { FeedbackComponentDefinition } from './widgets/feedback/feedback'
@@ -98,6 +99,13 @@ export const WEB_COMPONENTS_BUNDLES: NgeElementDef[] = [
     module: () =>
       import(/* webpackChunkName: "wc-graph-viewer" */ './widgets/graph-viewer/graph-viewer.module').then(
         (m) => m.GraphViewerModule
+      ),
+  },
+  {
+    selector: 'wc-mol-viewer-3d',
+    module: () =>
+      import(/* webpackChunkName: "wc-mol-viewer-3d" */ './widgets/mol-viewer-3d/mol-viewer-3d.module').then(
+        (m) => m.MolViewer3dModule
       ),
   },
   {
@@ -312,6 +320,11 @@ export const WEB_COMPONENTS_REGISTRY: Provider[] = [
     provide: WEB_COMPONENT_DEFINITIONS,
     multi: true,
     useValue: GraphViewerComponentDefinition,
+  },
+  {
+    provide: WEB_COMPONENT_DEFINITIONS,
+    multi: true,
+    useValue: MolViewer3dComponentDefinition,
   },
   {
     provide: WEB_COMPONENT_DEFINITIONS,

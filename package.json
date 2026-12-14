@@ -184,6 +184,7 @@
     "winston": "^3.19.0"
   },
   "dependencies": {
+    "3dmol": "2.5.5",
     "@angular/animations": "22.1.5",
     "@angular/aria": "22.1.5",
     "@angular/cdk": "22.1.5",

@@ -1,0 +1,37 @@
+# Une molécule donnée en SMILES : le composant calcule sa géométrie 3D, hydrogènes compris
+sandbox = "python"
+
+title = "La géométrie de l'eau"
+
+vue = :wc-mol-viewer-3d
+vue.value = "O"
+vue.label = "eau (H2O)"
+vue.height = "240px"
+
+reponse = :wc-radio-group
+reponse.items = ["linéaire, les trois atomes alignés", "coudée, avec un angle d'environ 104°", "plane, en forme de triangle"]
+
+statement ==
+Faites tourner la molécule d'eau en la faisant glisser.
+
+{{ vue }}
+
+Quelle est sa géométrie ?
+==
+
+form ==
+{{ reponse }}
+==
+
+grader == #!lang=py
+saisie = reponse.get("selection")
+if not saisie:
+    grade = -2  # une note négative ne compte pas la soumission comme une tentative
+    feedback = {"type": "warning", "content": "Choisissez une réponse avant de valider."}
+elif saisie.startswith("coudée"):
+    grade = 100
+    feedback = {"type": "success", "content": "L'angle H-O-H vaut environ 104,5° : les deux doublets non liants de l'oxygène écartent les liaisons."}
+else:
+    grade = 0
+    feedback = {"type": "error", "content": "Faites tourner la molécule : les deux atomes d'hydrogène ne sont pas alignés avec l'oxygène."}
+==
