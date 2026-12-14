@@ -5,8 +5,8 @@ maintaining the component.
 
 ## Libraries
 
-- **3Dmol.js** (BSD-3) draws the molecule. Its version is pinned in `package.json`: the component reaches two
-  of its private fields (below), to check when upgrading. Its own types are used, no local declaration.
+- **3Dmol.js** (BSD-3) draws the molecule, with its own types. Its version is pinned in `package.json`,
+  as the other libraries whose behaviour a component relies on.
 - **OpenChemLib** (BSD-3), already used by `wc-molecule-editor`, turns a SMILES or a flat MOLfile into a 3D
   geometry with its `ConformerGenerator`. The loader and the reading of SMILES and MOLfiles are shared in
   `shared/chemistry/openchemlib.ts`.
@@ -14,14 +14,14 @@ maintaining the component.
 ## 3Dmol constraints
 
 - All the views of a page draw through one shared WebGL context (an `OffscreenCanvas` copied into each
-  canvas), so a removed view holds no context of its own.
-- A view watches its container with a `ResizeObserver` and an `IntersectionObserver` and follows its size by
-  itself. 3Dmol never releases them: the component disconnects them through the private fields `divwatcher`
-  and `intwatcher` when it is removed.
-- `spin()` starts a 25 ms timer that only stops when its canvas is detached and the shared context is lost,
-  which does not happen while other views live: the component calls `spin(false)` when it is removed.
-- Each view also adds a `resize` listener on `window` and `mouseup`/`touchend` listeners on `document.body`,
-  bound inline: they cannot be removed, and keep a removed view in memory until the page is reloaded.
+  canvas), so a view holds no context of its own.
+- A view follows the size of its container by itself, with a `ResizeObserver`.
+- `destroy()` (since 3.0) releases the timers (rotation, animations), the listeners on `window` and
+  `document.body`, the observers and the graphics resources of a view. The component calls it when it is
+  removed.
+- 3Dmol also destroys a view by itself, a moment after its container leaves the page. The component turns
+  this off (`autoDestroy: false`): a view detached for a moment, while Angular moves its element, would be
+  destroyed while the component still uses it.
 - `backgroundAlpha: 0` makes the view transparent, so the background of its box follows the theme.
 
 ## Conformer data

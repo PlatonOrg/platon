@@ -25,12 +25,6 @@ const LOAD_ERROR = "La vue 3D n'a pas pu se charger. Vérifiez la connexion, pui
 /** A model ready for 3Dmol, or `undefined` for an empty molecule. */
 type Model = { data: string; format: string } | undefined
 
-/** The observers 3Dmol puts on its container and never releases: the view stops them when it is removed. */
-interface WatchedViewer {
-  divwatcher?: { disconnect(): void }
-  intwatcher?: { disconnect(): void }
-}
-
 /** An error whose French message is shown as it is. */
 class ViewError extends Error {}
 
@@ -90,13 +84,8 @@ export class MolViewer3dComponent implements OnInit, OnDestroy, WebComponentHook
 
   ngOnDestroy(): void {
     this.destroyed = true
-    if (!this.viewer) return
-    // 3Dmol shares one WebGL context between its views, but its rotation timer and its observers would keep
-    // running on a detached view
-    this.viewer.spin(false)
-    const watched = this.viewer as unknown as WatchedViewer
-    watched.divwatcher?.disconnect()
-    watched.intwatcher?.disconnect()
+    // releases the timers, listeners, observers and graphics resources of the view
+    this.viewer?.destroy()
     this.viewer = undefined
   }
 
@@ -113,7 +102,13 @@ export class MolViewer3dComponent implements OnInit, OnDestroy, WebComponentHook
     try {
       const [dmol, model] = await Promise.all([library(load3Dmol()), this.model(value)])
       if (this.destroyed || drawing !== this.drawing) return
-      this.viewer ??= dmol.createViewer(this.canvas.nativeElement, { backgroundColor: 'white', backgroundAlpha: 0 })
+      // the component destroys the view itself: 3Dmol would also destroy it when its container is detached,
+      // even for a moment while Angular moves the element
+      this.viewer ??= dmol.createViewer(this.canvas.nativeElement, {
+        backgroundColor: 'white',
+        backgroundAlpha: 0,
+        autoDestroy: false,
+      })
       this.show(model)
     } catch (error) {
       if (this.destroyed || drawing !== this.drawing) return

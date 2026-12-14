@@ -29,9 +29,7 @@ class FakeViewer {
   readonly zoomTo = jest.fn()
   readonly render = jest.fn()
   readonly spin = jest.fn()
-  // the observers 3Dmol puts on its container
-  readonly divwatcher = { disconnect: jest.fn() }
-  readonly intwatcher = { disconnect: jest.fn() }
+  readonly destroy = jest.fn()
 
   constructor(readonly element: HTMLElement, readonly config: Record<string, unknown>) {
     FakeViewer.instances.push(this)
@@ -137,7 +135,10 @@ describe('MolViewer3dComponent', () => {
 
   it('draws with the chosen style on a transparent background, which lets the theme show', async () => {
     await setup({ value: PDB_WATER, format: 'pdb', style: 'sphere' })
-    expect(createViewer).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ backgroundAlpha: 0 }))
+    expect(createViewer).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ backgroundAlpha: 0, autoDestroy: false })
+    )
     expect(viewer().setStyle).toHaveBeenCalledWith({}, { sphere: {} })
     expect(viewer().zoomTo).toHaveBeenCalled()
     expect(viewer().render).toHaveBeenCalled()
@@ -208,11 +209,9 @@ describe('MolViewer3dComponent', () => {
     }
   })
 
-  it('stops the rotation and the observers of the viewer when it is removed', async () => {
+  it('releases its viewer when it is removed, and not before', async () => {
     await setup({ value: PDB_WATER, format: 'pdb', spin: true })
     fixture.destroy()
-    expect(viewer().spin).toHaveBeenLastCalledWith(false)
-    expect(viewer().divwatcher.disconnect).toHaveBeenCalled()
-    expect(viewer().intwatcher.disconnect).toHaveBeenCalled()
+    expect(viewer().destroy).toHaveBeenCalledTimes(1)
   })
 })
