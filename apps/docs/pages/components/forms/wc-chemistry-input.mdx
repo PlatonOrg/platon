@@ -1,6 +1,6 @@
 ---
 title: ChemistryInput
-description: Champ de saisie d'une formule ou d'une équation chimique en texte brut (H2O, SO4^2-, CH4 + 2O2 -> CO2 + 2H2O). Affiche un aperçu avec indices et charges et signale une saisie mal formée pendant la frappe, sans bloquer l'envoi, la correction reste celle du grader.
+description: "Champ de saisie d'une formule ou d'une équation chimique en texte brut (H2O, SO4^2-, CH4 + 2O2 -> CO2 + 2H2O). Affiche un aperçu avec indices et charges et signale une saisie mal formée pendant la frappe, sans bloquer l'envoi, la correction reste celle du grader."
 ---
 
 import { Callout, Tabs, Tab } from 'nextra/components'
@@ -51,7 +51,9 @@ Les boutons d'aide insèrent la notation à la position du curseur. `helpers: fa
 Le correcteur reçoit le texte saisi dans `value`, sans transformation. Pour comparer une formule, acceptez les écritures équivalentes d'une même charge (`SO4^2-`, `SO4^-2` et `SO4--`). Pour une équation, découpez chaque membre sur le `+` entouré d'espaces, puis comptez les atomes de chaque côté : l'exemple « Équilibrer une équation » en bas de page le fait en Python.
 
 ### Personnalisation du style
+
 Deux propriétés permettent de personnaliser l'apparence du composant :
+
 - `css` : applique le style CSS à la zone de saisie du composant.
 - `previewCss` : applique des styles CSS à la zone d'aperçu de la formule ou de l'équation.
 

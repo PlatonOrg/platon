@@ -1,6 +1,6 @@
 ---
 title: <%- name %>
-description: <%- description %>
+description: <%- JSON.stringify(description) %>
 ---
 
 import { Callout, Tabs, Tab } from 'nextra/components'
