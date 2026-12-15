@@ -2,11 +2,11 @@ import { Component, EventEmitter, Input, Output } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
 import * as OCL from 'openchemlib'
 import { loadOpenChemLib, loadOpenChemLibResources } from '../../shared/chemistry/openchemlib'
-import type { MolViewer3dState } from './mol-viewer-3d'
-import { MolViewer3dComponent } from './mol-viewer-3d.component'
-import { load3Dmol, type Dmol } from './mol-viewer-3d.loader'
+import type { MolViewerState } from './mol-viewer'
+import { MolViewerComponent } from './mol-viewer.component'
+import { load3Dmol, type Dmol } from './mol-viewer.loader'
 
-jest.mock('./mol-viewer-3d.loader', () => ({ load3Dmol: jest.fn() }))
+jest.mock('./mol-viewer.loader', () => ({ load3Dmol: jest.fn() }))
 jest.mock('../../shared/chemistry/openchemlib', () => ({
   ...jest.requireActual('../../shared/chemistry/openchemlib'),
   loadOpenChemLib: jest.fn(),
@@ -23,10 +23,14 @@ class BaseStubComponent {
 /** jsdom has no WebGL: the viewer of 3Dmol is replaced by this one, which notes what it is asked to show. */
 class FakeViewer {
   static instances: FakeViewer[] = []
+  /** Atoms of the model as 3Dmol would read them. */
+  static atoms: { x: number; y: number; z: number }[] = []
   readonly clear = jest.fn()
   readonly addModel = jest.fn()
   readonly setStyle = jest.fn()
   readonly zoomTo = jest.fn()
+  readonly zoom = jest.fn()
+  readonly selectedAtoms = jest.fn(() => FakeViewer.atoms)
   readonly render = jest.fn()
   readonly spin = jest.fn()
   readonly destroy = jest.fn()
@@ -56,8 +60,8 @@ const FLAT_ETHANOL = `
 M  END
 `
 
-describe('MolViewer3dComponent', () => {
-  let fixture: ComponentFixture<MolViewer3dComponent>
+describe('MolViewerComponent', () => {
+  let fixture: ComponentFixture<MolViewerComponent>
   const createViewer = jest.fn(
     (element: HTMLElement, config: Record<string, unknown>) => new FakeViewer(element, config)
   )
@@ -72,6 +76,7 @@ describe('MolViewer3dComponent', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     FakeViewer.instances = []
+    FakeViewer.atoms = []
     loadLibrary.mockResolvedValue({ createViewer } as unknown as Dmol)
     loadChemistry.mockResolvedValue(OCL)
     loadResources.mockResolvedValue(undefined)
@@ -87,16 +92,16 @@ describe('MolViewer3dComponent', () => {
     fixture.detectChanges()
   }
 
-  async function setup(state: Partial<MolViewer3dState>) {
-    await TestBed.configureTestingModule({ imports: [MolViewer3dComponent] })
-      .overrideComponent(MolViewer3dComponent, { set: { imports: [BaseStubComponent] } })
+  async function setup(state: Partial<MolViewerState>) {
+    await TestBed.configureTestingModule({ imports: [MolViewerComponent] })
+      .overrideComponent(MolViewerComponent, { set: { imports: [BaseStubComponent] } })
       .compileComponents()
-    fixture = TestBed.createComponent(MolViewer3dComponent)
-    fixture.componentInstance.state = { format: 'smiles', style: 'ballstick', ...state } as MolViewer3dState
+    fixture = TestBed.createComponent(MolViewerComponent)
+    fixture.componentInstance.state = { format: 'smiles', style: 'ballstick', ...state } as MolViewerState
     await stable()
   }
 
-  async function change(state: Partial<MolViewer3dState>) {
+  async function change(state: Partial<MolViewerState>) {
     Object.assign(fixture.componentInstance.state, state)
     fixture.componentInstance.onChangeState()
     await stable()
@@ -144,6 +149,26 @@ describe('MolViewer3dComponent', () => {
     expect(viewer().render).toHaveBeenCalled()
   })
 
+  it('frames a small molecule closely, keeping the drawn atoms whole', async () => {
+    // 3 angstroms from the middle of the box: the atoms of the sphere style reach 5 angstroms out
+    FakeViewer.atoms = [
+      { x: -3, y: 0, z: 0 },
+      { x: 3, y: 0, z: 0 },
+    ]
+    await setup({ value: PDB_WATER, format: 'pdb', style: 'sphere' })
+    expect(createViewer).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ minimumZoomToDistance: 1 })
+    )
+    expect(viewer().zoom).toHaveBeenCalledWith(3 / (5 * 1.1))
+  })
+
+  it('frames a lone atom on the smallest radius', async () => {
+    FakeViewer.atoms = [{ x: 4, y: 4, z: 4 }]
+    await setup({ value: PDB_WATER, format: 'pdb', style: 'stick' })
+    expect(viewer().zoom).toHaveBeenCalledWith(1 / (1.15 * 1.1))
+  })
+
   it('names the molecule for a screen reader and under the view', async () => {
     await setup({ value: 'c1ccccc1', label: 'benzène' })
     const host = fixture.nativeElement as HTMLElement
@@ -179,11 +204,11 @@ describe('MolViewer3dComponent', () => {
   it('keeps the last molecule asked when an earlier one finishes later', async () => {
     let finishChemistry: (ocl: typeof OCL) => void = () => undefined
     loadChemistry.mockReturnValueOnce(new Promise((resolve) => (finishChemistry = resolve)))
-    await TestBed.configureTestingModule({ imports: [MolViewer3dComponent] })
-      .overrideComponent(MolViewer3dComponent, { set: { imports: [BaseStubComponent] } })
+    await TestBed.configureTestingModule({ imports: [MolViewerComponent] })
+      .overrideComponent(MolViewerComponent, { set: { imports: [BaseStubComponent] } })
       .compileComponents()
-    fixture = TestBed.createComponent(MolViewer3dComponent)
-    fixture.componentInstance.state = { value: 'CCO', format: 'smiles' } as MolViewer3dState
+    fixture = TestBed.createComponent(MolViewerComponent)
+    fixture.componentInstance.state = { value: 'CCO', format: 'smiles' } as MolViewerState
     fixture.detectChanges()
 
     await change({ value: PDB_WATER, format: 'pdb' })

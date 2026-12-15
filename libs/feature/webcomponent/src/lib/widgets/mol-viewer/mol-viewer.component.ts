@@ -14,8 +14,8 @@ import type { GLViewer } from '3dmol'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { loadOpenChemLib, loadOpenChemLibResources, parseMolecule } from '../../shared/chemistry/openchemlib'
 import { WebComponent, WebComponentHooks } from '../../web-component'
-import { MolViewer3dComponentDefinition, type MolViewer3dState } from './mol-viewer-3d'
-import { load3Dmol } from './mol-viewer-3d.loader'
+import { MolViewerComponentDefinition, type MolViewerState } from './mol-viewer'
+import { load3Dmol } from './mol-viewer.loader'
 
 /** Seed of the conformer generator: the same molecule always gets the same geometry. */
 const CONFORMER_SEED = 42
@@ -37,10 +37,48 @@ async function library<T>(loading: Promise<T>): Promise<T> {
   }
 }
 
-function styleSpec(style: MolViewer3dState['style']): Record<string, unknown> {
+function styleSpec(style: MolViewerState['style']): Record<string, unknown> {
   if (style === 'stick') return { stick: { radius: 0.15 } }
   if (style === 'sphere') return { sphere: {} }
   return { stick: { radius: 0.15 }, sphere: { scale: 0.25 } }
+}
+
+/** Smallest framing radius, in angstroms: a lone atom still fills the view without filling all of it. */
+const MIN_FRAME_RADIUS = 1
+
+/** Largest radius an atom is drawn with in each style, in angstroms (iodine), so the framing keeps it whole. */
+const ATOM_RADIUS: Record<MolViewerState['style'], number> = { stick: 0.15, ballstick: 0.5, sphere: 2 }
+
+/** Room left around the molecule, as a share of its framed radius. */
+const FRAME_MARGIN = 1.1
+
+/**
+ * Frames the molecule so that it stays whole whatever way it is turned, with a small margin.
+ * `zoomTo` fits the sphere that holds the atom centres, at least `minimumZoomToDistance` wide, but leaves the
+ * drawn radius of the atoms out: the view is zoomed back by the share they take.
+ */
+function frame(viewer: GLViewer, style: MolViewerState['style']): void {
+  viewer.zoomTo()
+  const atoms = viewer.selectedAtoms({})
+  const low = [Infinity, Infinity, Infinity]
+  const high = [-Infinity, -Infinity, -Infinity]
+  for (const atom of atoms) {
+    const position = [atom.x ?? 0, atom.y ?? 0, atom.z ?? 0]
+    position.forEach((coordinate, axis) => {
+      low[axis] = Math.min(low[axis], coordinate)
+      high[axis] = Math.max(high[axis], coordinate)
+    })
+  }
+  // `zoomTo` measures from the middle of the bounding box
+  const middle = low.map((coordinate, axis) => (coordinate + high[axis]) / 2)
+  let radius = MIN_FRAME_RADIUS
+  for (const atom of atoms) {
+    radius = Math.max(
+      radius,
+      Math.hypot((atom.x ?? 0) - middle[0], (atom.y ?? 0) - middle[1], (atom.z ?? 0) - middle[2])
+    )
+  }
+  viewer.zoom(radius / ((radius + ATOM_RADIUS[style || 'ballstick']) * FRAME_MARGIN))
 }
 
 function prefersReducedMotion(): boolean {
@@ -48,18 +86,18 @@ function prefersReducedMotion(): boolean {
 }
 
 @Component({
-  selector: 'wc-mol-viewer-3d',
-  templateUrl: 'mol-viewer-3d.component.html',
-  styleUrls: ['mol-viewer-3d.component.scss'],
+  selector: 'wc-mol-viewer',
+  templateUrl: 'mol-viewer.component.html',
+  styleUrls: ['mol-viewer.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BaseModule],
 })
-@WebComponent(MolViewer3dComponentDefinition)
-export class MolViewer3dComponent implements OnInit, OnDestroy, WebComponentHooks<MolViewer3dState> {
+@WebComponent(MolViewerComponentDefinition)
+export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<MolViewerState> {
   readonly injector = inject(Injector)
   private readonly cdr = inject(ChangeDetectorRef)
 
-  @Input() state!: MolViewer3dState
+  @Input() state!: MolViewerState
 
   @ViewChild('canvas', { static: true }) canvas!: ElementRef<HTMLDivElement>
 
@@ -108,6 +146,7 @@ export class MolViewer3dComponent implements OnInit, OnDestroy, WebComponentHook
         backgroundColor: 'white',
         backgroundAlpha: 0,
         autoDestroy: false,
+        minimumZoomToDistance: MIN_FRAME_RADIUS,
       })
       this.show(model)
     } catch (error) {
@@ -147,7 +186,7 @@ export class MolViewer3dComponent implements OnInit, OnDestroy, WebComponentHook
       if (model) {
         viewer.addModel(model.data, model.format)
         viewer.setStyle({}, styleSpec(this.state.style))
-        viewer.zoomTo()
+        frame(viewer, this.state.style)
       }
       viewer.render()
       viewer.spin(model && this.state.spin && !prefersReducedMotion() ? 'y' : false)

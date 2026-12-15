@@ -3,7 +3,7 @@ sandbox = "python"
 
 title = "Le cycle benzénique"
 
-vue = :wc-mol-viewer-3d
+vue = :wc-mol-viewer
 vue.format = "pdb"
 vue.label = "benzène"
 vue.height = "280px"

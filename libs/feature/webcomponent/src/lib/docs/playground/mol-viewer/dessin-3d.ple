@@ -3,7 +3,7 @@ sandbox = "python"
 
 title = "Dessiner la molécule vue en 3D"
 
-vue = :wc-mol-viewer-3d
+vue = :wc-mol-viewer
 vue.style = "stick"
 
 molecule = :wc-molecule-editor

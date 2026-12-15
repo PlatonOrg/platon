@@ -1,6 +1,6 @@
 import { defineWebComponent, IWebComponent, WebComponentTypes } from '../../web-component'
 
-export interface MolViewer3dState extends IWebComponent {
+export interface MolViewerState extends IWebComponent {
   value: string
   format: 'smiles' | 'mol' | 'pdb' | 'xyz'
   style: 'stick' | 'ballstick' | 'sphere'
@@ -9,16 +9,16 @@ export interface MolViewer3dState extends IWebComponent {
   height: string
 }
 
-export const MolViewer3dComponentDefinition = defineWebComponent({
+export const MolViewerComponentDefinition = defineWebComponent({
   type: WebComponentTypes.widget,
-  name: 'MolViewer3d',
-  selector: 'wc-mol-viewer-3d',
+  name: 'MolViewer',
+  selector: 'wc-mol-viewer',
   description:
     "Vue 3D d'une molécule, que l'élève fait tourner et zoome à la souris ou au doigt. La molécule est donnée en SMILES ou en MOLfile, dont la géométrie 3D est calculée dans le navigateur, ou en PDB ou XYZ avec ses coordonnées.",
   schema: {
     $schema: 'http://json-schema.org/draft-07/schema',
     type: 'object',
-    title: 'MolViewer3d',
+    title: 'MolViewer',
     properties: {
       value: {
         type: 'string',

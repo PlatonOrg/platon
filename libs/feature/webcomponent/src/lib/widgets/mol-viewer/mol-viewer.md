@@ -1,4 +1,4 @@
-Le composant MolViewer3d affiche une molécule en trois dimensions, avec [3Dmol.js](https://3dmol.csb.pitt.edu/). L'élève la fait tourner en la faisant glisser, et la zoome avec la molette ou en pinçant l'écran. C'est un composant d'affichage, pas un champ de réponse : il illustre une question posée avec un autre composant, comme dans les exemples en bas de page.
+Le composant MolViewer affiche une molécule en trois dimensions, avec [3Dmol.js](https://3dmol.csb.pitt.edu/). L'élève la fait tourner en la faisant glisser, et la zoome avec la molette ou en pinçant l'écran. C'est un composant d'affichage, pas un champ de réponse : il illustre une question posée avec un autre composant, comme dans les exemples en bas de page.
 
 ### Donner la molécule
 

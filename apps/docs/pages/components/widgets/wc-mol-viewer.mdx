@@ -1,5 +1,5 @@
 ---
-title: MolViewer3d
+title: MolViewer
 description: Vue 3D d'une molécule, que l'élève fait tourner et zoome à la souris ou au doigt. La molécule est donnée en SMILES ou en MOLfile, dont la géométrie 3D est calculée dans le navigateur, ou en PDB ou XYZ avec ses coordonnées.
 ---
 
@@ -7,15 +7,15 @@ import { Callout, Tabs, Tab } from 'nextra/components'
 import { ComponentProperties, Playground } from '../../../components'
 import { useAbsoluteUrl } from '../../../hooks'
 
-# MolViewer3d
+# MolViewer
 
-`wc-mol-viewer-3d`
+`wc-mol-viewer`
 
 Vue 3D d'une molécule, que l'élève fait tourner et zoome à la souris ou au doigt. La molécule est donnée en SMILES ou en MOLfile, dont la géométrie 3D est calculée dans le navigateur, ou en PDB ou XYZ avec ses coordonnées.
 
 ## Documentation
 
-Le composant MolViewer3d affiche une molécule en trois dimensions, avec [3Dmol.js](https://3dmol.csb.pitt.edu/). L'élève la fait tourner en la faisant glisser, et la zoome avec la molette ou en pinçant l'écran. C'est un composant d'affichage, pas un champ de réponse : il illustre une question posée avec un autre composant, comme dans les exemples en bas de page.
+Le composant MolViewer affiche une molécule en trois dimensions, avec [3Dmol.js](https://3dmol.csb.pitt.edu/). L'élève la fait tourner en la faisant glisser, et la zoome avec la molette ou en pinçant l'écran. C'est un composant d'affichage, pas un champ de réponse : il illustre une question posée avec un autre composant, comme dans les exemples en bas de page.
 
 ### Donner la molécule
 
@@ -57,20 +57,20 @@ La vue ne se manipule ni au clavier ni avec un lecteur d'écran, qui annonce seu
   items={[
     {
       name: 'Visualisation',
-      url: 'playground/components/wc-mol-viewer-3d',
+      url: 'playground/components/wc-mol-viewer',
     },
     ...[
   {
     "name": "Exemple: Géométrie de l’eau",
-    "url": "/playground/exercises/mol-viewer-3d/eau.ple"
+    "url": "/playground/exercises/mol-viewer/eau.ple"
   },
   {
     "name": "Exemple: Benzène (bloc PDB)",
-    "url": "/playground/exercises/mol-viewer-3d/benzene.ple"
+    "url": "/playground/exercises/mol-viewer/benzene.ple"
   },
   {
     "name": "Exemple: Dessiner la molécule vue en 3D",
-    "url": "/playground/exercises/mol-viewer-3d/dessin-3d.ple"
+    "url": "/playground/exercises/mol-viewer/dessin-3d.ple"
   }
 ]
   ]}
@@ -83,7 +83,7 @@ La vue ne se manipule ni au clavier ni avec un lecteur d'écran, qui annonce seu
     <ComponentProperties schema={{
   "$schema": "http://json-schema.org/draft-07/schema",
   "type": "object",
-  "title": "MolViewer3d",
+  "title": "MolViewer",
   "properties": {
     "value": {
       "type": "string",
@@ -134,7 +134,7 @@ La vue ne se manipule ni au clavier ni avec un lecteur d'écran, qui annonce seu
     {
   "$schema": "http://json-schema.org/draft-07/schema",
   "type": "object",
-  "title": "MolViewer3d",
+  "title": "MolViewer",
   "properties": {
     "value": {
       "type": "string",

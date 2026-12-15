@@ -3,7 +3,7 @@ sandbox = "python"
 
 title = "La géométrie de l'eau"
 
-vue = :wc-mol-viewer-3d
+vue = :wc-mol-viewer
 vue.value = "O"
 vue.label = "eau (H2O)"
 vue.height = "240px"

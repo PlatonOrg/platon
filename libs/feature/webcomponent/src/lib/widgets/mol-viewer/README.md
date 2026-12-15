@@ -1,6 +1,6 @@
-# wc-mol-viewer-3d: developer notes
+# wc-mol-viewer: developer notes
 
-The user documentation is `mol-viewer-3d.md`, published in the docs site. This file keeps what matters for
+The user documentation is `mol-viewer.md`, published in the docs site. This file keeps what matters for
 maintaining the component.
 
 ## Libraries
@@ -23,6 +23,10 @@ maintaining the component.
   this off (`autoDestroy: false`): a view detached for a moment, while Angular moves its element, would be
   destroyed while the component still uses it.
 - `backgroundAlpha: 0` makes the view transparent, so the background of its box follows the theme.
+- `zoomTo()` fits the sphere that holds the atom centres, never narrower than `minimumZoomToDistance` (5 Å
+  by default, which leaves a small molecule tiny), and leaves out the drawn radius of the atoms. The
+  component lowers that radius to 1 Å, then zooms back by the share the atoms take in the chosen style
+  (`frame()`), with a 10% margin.
 
 ## Conformer data
 
