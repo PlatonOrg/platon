@@ -128,8 +128,7 @@ export class ActivityService {
       throw new ForbiddenResponse('Authentication required')
     }
 
-    const canSeeHidden = await this.canSeeHidden(courseId, user)
-    const qb = this.createQueryBuilder(courseId, user, canSeeHidden)
+    const qb = await this.listQuery(courseId, user)
 
     if (filters?.sectionId) {
       qb.andWhere(`section_id = :sectionId`, { sectionId: filters.sectionId })
@@ -138,7 +137,6 @@ export class ActivityService {
     if (filters?.challenge != null) {
       qb.andWhere(`is_challenge = :isChallenge`, { isChallenge: !!filters.challenge })
     }
-    if (!canSeeHidden) this.applyVisibility(qb, user.id)
 
     qb.orderBy('activity.createdAt')
 
@@ -148,6 +146,27 @@ export class ActivityService {
     await this.addVirtualColumns(...entities)
 
     return [entities, count]
+  }
+
+  /**
+   * The activities `search` lists to `user` in a course, without their dates or virtual columns:
+   * what the statistics of the course count.
+   */
+  async listedTo(courseId: string, user: User): Promise<Pick<ActivityEntity, 'id' | 'isChallenge'>[]> {
+    const qb = await this.listQuery(courseId, user)
+    return qb.select(['activity.id', 'activity.isChallenge']).getMany()
+  }
+
+  /**
+   * The activities of a course listed to `user`: all of them for who may change the course; for
+   * anyone else, those they are a member of, out of the hidden ones and hidden sections, unless they
+   * created them.
+   */
+  private async listQuery(courseId: string, user: User): Promise<SelectQueryBuilder<ActivityEntity>> {
+    const canSeeHidden = await this.canSeeHidden(courseId, user)
+    const qb = this.createQueryBuilder(courseId, user, canSeeHidden)
+    if (!canSeeHidden) this.applyVisibility(qb, user.id)
+    return qb
   }
 
   async findByIdForUser(id: string, user: User): Promise<ActivityEntity> {

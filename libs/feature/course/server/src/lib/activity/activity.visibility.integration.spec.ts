@@ -238,6 +238,22 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     expect(total).toBe(4)
   })
 
+  it.each([
+    ['un étudiant', 'student', false],
+    ["un utilisateur avec droit d'écriture", 'teacher', true],
+    ["le créateur sans droit d'écriture sur le cours", 'teacher', false],
+  ] as const)('listedTo : %s reçoit les activités que search lui liste', async (_, who, canWrite) => {
+    const seeded = await seed()
+    const user = seeded[who]
+    request.user = user
+    courseMemberService.hasWritePermission.mockResolvedValue(canWrite)
+
+    const [items] = await service.search(seeded.course.id)
+    const listed = await service.listedTo(seeded.course.id, user)
+
+    expect(listed.map((a) => a.id).sort()).toEqual(items.map((a) => a.id).sort())
+  })
+
   it.each(['B', 'C', 'D'] as const)('findByCourseId : %s est introuvable pour un étudiant', async (key) => {
     const { course, student, ids } = await seed()
     request.user = student
