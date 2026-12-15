@@ -10,7 +10,7 @@ import {
   ViewChild,
   inject,
 } from '@angular/core'
-import type { GLViewer } from '3dmol'
+import type { AtomSpec, AtomStyleSpec, GLViewer } from '3dmol'
 import { BaseModule } from '../../shared/components/base/base.module'
 import { loadOpenChemLib, loadOpenChemLibResources, parseMolecule } from '../../shared/chemistry/openchemlib'
 import { WebComponent, WebComponentHooks } from '../../web-component'
@@ -37,48 +37,63 @@ async function library<T>(loading: Promise<T>): Promise<T> {
   }
 }
 
-function styleSpec(style: MolViewerState['style']): Record<string, unknown> {
-  if (style === 'stick') return { stick: { radius: 0.15 } }
-  if (style === 'sphere') return { sphere: {} }
-  return { stick: { radius: 0.15 }, sphere: { scale: 0.25 } }
+const STICK_RADIUS = 0.15
+
+/** How a style draws the molecule: its 3Dmol style, and the share of its van der Waals radius an atom takes. */
+interface Style {
+  spec: AtomStyleSpec
+  sphereScale: number
 }
+
+const STYLES: Record<MolViewerState['style'], Style> = {
+  stick: { spec: { stick: { radius: STICK_RADIUS } }, sphereScale: 0 },
+  ballstick: { spec: { stick: { radius: STICK_RADIUS }, sphere: { scale: 0.25 } }, sphereScale: 0.25 },
+  sphere: { spec: { sphere: {} }, sphereScale: 1 },
+}
+
+/** The style asked, or ballstick for a value that is not a style. */
+function styleOf(style: string | undefined): Style {
+  return style && Object.hasOwn(STYLES, style) ? STYLES[style as MolViewerState['style']] : STYLES.ballstick
+}
+
+/** Radius 3Dmol gives an element missing from its table. */
+const DEFAULT_VDW_RADIUS = 1.5
 
 /** Smallest framing radius, in angstroms: a lone atom still fills the view without filling all of it. */
 const MIN_FRAME_RADIUS = 1
-
-/** Largest radius an atom is drawn with in each style, in angstroms (iodine), so the framing keeps it whole. */
-const ATOM_RADIUS: Record<MolViewerState['style'], number> = { stick: 0.15, ballstick: 0.5, sphere: 2 }
 
 /** Room left around the molecule, as a share of its framed radius. */
 const FRAME_MARGIN = 1.1
 
 /**
  * Frames the molecule so that it stays whole whatever way it is turned, with a small margin.
- * `zoomTo` fits the sphere that holds the atom centres, at least `minimumZoomToDistance` wide, but leaves the
- * drawn radius of the atoms out: the view is zoomed back by the share they take.
+ * `zoomTo` fits the sphere that holds the atom centres (at least `minimumZoomToDistance` in radius) to the height of
+ * the view, but leaves the drawn radius of the atoms out: the view is zoomed back by the share they take, and by
+ * the width of a view narrower than it is tall.
  */
-function frame(viewer: GLViewer, style: MolViewerState['style']): void {
+function frame(viewer: GLViewer, atoms: AtomSpec[], drawnRadius: (atom: AtomSpec) => number, box: HTMLElement): void {
   viewer.zoomTo()
-  const atoms = viewer.selectedAtoms({})
+  const position = (atom: AtomSpec) => [atom.x ?? 0, atom.y ?? 0, atom.z ?? 0]
   const low = [Infinity, Infinity, Infinity]
   const high = [-Infinity, -Infinity, -Infinity]
   for (const atom of atoms) {
-    const position = [atom.x ?? 0, atom.y ?? 0, atom.z ?? 0]
-    position.forEach((coordinate, axis) => {
+    position(atom).forEach((coordinate, axis) => {
       low[axis] = Math.min(low[axis], coordinate)
       high[axis] = Math.max(high[axis], coordinate)
     })
   }
   // `zoomTo` measures from the middle of the bounding box
   const middle = low.map((coordinate, axis) => (coordinate + high[axis]) / 2)
-  let radius = MIN_FRAME_RADIUS
+  let framed = MIN_FRAME_RADIUS
+  let reach = MIN_FRAME_RADIUS
   for (const atom of atoms) {
-    radius = Math.max(
-      radius,
-      Math.hypot((atom.x ?? 0) - middle[0], (atom.y ?? 0) - middle[1], (atom.z ?? 0) - middle[2])
-    )
+    const distance = Math.hypot(...position(atom).map((coordinate, axis) => coordinate - middle[axis]))
+    framed = Math.max(framed, distance)
+    reach = Math.max(reach, distance + drawnRadius(atom))
   }
-  viewer.zoom(radius / ((radius + ATOM_RADIUS[style || 'ballstick']) * FRAME_MARGIN))
+  const { clientWidth: width, clientHeight: height } = box
+  const narrowing = width && height ? Math.min(1, width / height) : 1
+  viewer.zoom((framed / (reach * FRAME_MARGIN)) * narrowing)
 }
 
 function prefersReducedMotion(): boolean {
@@ -105,6 +120,8 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
   protected loading = false
 
   private viewer?: GLViewer
+  /** The van der Waals radii of 3Dmol, by element, once the library is loaded. */
+  private radii: Record<string, number> = {}
   private destroyed = false
   // `onChangeState` can fire as soon as `state` is assigned, before the view exists
   private viewReady = false
@@ -140,6 +157,7 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
     try {
       const [dmol, model] = await Promise.all([library(load3Dmol()), this.model(value)])
       if (this.destroyed || drawing !== this.drawing) return
+      this.radii = dmol.GLModel.vdwRadii
       // the component destroys the view itself: 3Dmol would also destroy it when its container is detached,
       // even for a moment while Angular moves the element
       this.viewer ??= dmol.createViewer(this.canvas.nativeElement, {
@@ -179,18 +197,54 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
   /** Shows `model`, or empties the view, with an optional error. */
   private show(model: Model, error = ''): void {
     this.loading = false
-    this.error = error
     const viewer = this.viewer
+    let shown = false
     if (viewer) {
       viewer.clear()
       if (model) {
-        viewer.addModel(model.data, model.format)
-        viewer.setStyle({}, styleSpec(this.state.style))
-        frame(viewer, this.state.style)
+        const atoms = this.addModel(viewer, model)
+        shown = atoms.length > 0
+        if (shown) {
+          const style = styleOf(this.state.style)
+          viewer.setStyle({}, style.spec)
+          frame(viewer, atoms, (atom) => this.drawnRadius(atom, style), this.canvas.nativeElement)
+        } else {
+          error = `Le bloc ${model.format.toUpperCase()} ne contient aucun atome lisible. Vérifiez son contenu et \`format\`.`
+        }
       }
       viewer.render()
-      viewer.spin(model && this.state.spin && !prefersReducedMotion() ? 'y' : false)
+      viewer.spin(shown && this.state.spin && !prefersReducedMotion() ? 'y' : false)
     }
+    this.error = error
     this.cdr.markForCheck()
+  }
+
+  /** Adds `model` to the view and returns its atoms: none for a block 3Dmol cannot read. */
+  private addModel(viewer: GLViewer, model: NonNullable<Model>): AtomSpec[] {
+    try {
+      viewer.addModel(model.data, model.format)
+      const atoms = viewer.selectedAtoms({})
+      if (!atoms.length) viewer.clear()
+      return atoms
+    } catch {
+      viewer.clear()
+      return []
+    }
+  }
+
+  /** Radius `atom` is drawn with in `style`, as 3Dmol computes it. */
+  private drawnRadius(atom: AtomSpec, style: Style): number {
+    const element = atom.elem ?? ''
+    const vdw =
+      this.radii[element] ??
+      this.radii[element.charAt(0).toUpperCase() + element.slice(1).toLowerCase()] ??
+      DEFAULT_VDW_RADIUS
+    return Math.max(style.spec.stick ? STICK_RADIUS : 0, style.sphereScale * vdw)
+  }
+
+  /** The height of the view: a number counts in pixels. */
+  protected get height(): string {
+    const height = this.state.height
+    return typeof height === 'number' ? `${height}px` : height || '320px'
   }
 }

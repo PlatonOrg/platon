@@ -3,7 +3,7 @@
     #canvas
     class="canvas"
     role="img"
-    [style.height]="state.height || '320px'"
+    [style.height]="height"
     [attr.aria-label]="state.label ? 'Modèle 3D : ' + state.label : 'Modèle 3D d’une molécule'"
     [attr.aria-busy]="loading"
   ></div>

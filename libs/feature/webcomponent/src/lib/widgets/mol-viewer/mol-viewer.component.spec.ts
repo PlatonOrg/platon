@@ -24,7 +24,7 @@ class BaseStubComponent {
 class FakeViewer {
   static instances: FakeViewer[] = []
   /** Atoms of the model as 3Dmol would read them. */
-  static atoms: { x: number; y: number; z: number }[] = []
+  static atoms: { x: number; y: number; z: number; elem?: string }[] = []
   readonly clear = jest.fn()
   readonly addModel = jest.fn()
   readonly setStyle = jest.fn()
@@ -76,8 +76,11 @@ describe('MolViewerComponent', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     FakeViewer.instances = []
-    FakeViewer.atoms = []
-    loadLibrary.mockResolvedValue({ createViewer } as unknown as Dmol)
+    FakeViewer.atoms = [{ x: 0, y: 0, z: 0, elem: 'O' }]
+    loadLibrary.mockResolvedValue({
+      createViewer,
+      GLModel: { vdwRadii: { C: 1.7, H: 1.2, K: 2.75 } },
+    } as unknown as Dmol)
     loadChemistry.mockResolvedValue(OCL)
     loadResources.mockResolvedValue(undefined)
   })
@@ -150,23 +153,66 @@ describe('MolViewerComponent', () => {
   })
 
   it('frames a small molecule closely, keeping the drawn atoms whole', async () => {
-    // 3 angstroms from the middle of the box: the atoms of the sphere style reach 5 angstroms out
+    // centres 3 angstroms from the middle of the box, carbon spheres 1.7 angstroms wide: 4.7 angstroms reached
     FakeViewer.atoms = [
-      { x: -3, y: 0, z: 0 },
-      { x: 3, y: 0, z: 0 },
+      { x: -3, y: 0, z: 0, elem: 'C' },
+      { x: 3, y: 0, z: 0, elem: 'C' },
     ]
     await setup({ value: PDB_WATER, format: 'pdb', style: 'sphere' })
     expect(createViewer).toHaveBeenCalledWith(
       expect.any(HTMLElement),
       expect.objectContaining({ minimumZoomToDistance: 1 })
     )
-    expect(viewer().zoom).toHaveBeenCalledWith(3 / (5 * 1.1))
+    expect(viewer().zoom).toHaveBeenCalledWith(3 / (4.7 * 1.1))
+  })
+
+  it('keeps a large atom whole, such as a potassium ion', async () => {
+    FakeViewer.atoms = [
+      { x: -3, y: 0, z: 0, elem: 'C' },
+      { x: 3, y: 0, z: 0, elem: 'K' },
+    ]
+    await setup({ value: PDB_WATER, format: 'pdb', style: 'ballstick' })
+    expect(viewer().zoom).toHaveBeenCalledWith(3 / ((3 + 2.75 * 0.25) * 1.1))
   })
 
   it('frames a lone atom on the smallest radius', async () => {
-    FakeViewer.atoms = [{ x: 4, y: 4, z: 4 }]
+    FakeViewer.atoms = [{ x: 4, y: 4, z: 4, elem: 'C' }]
     await setup({ value: PDB_WATER, format: 'pdb', style: 'stick' })
-    expect(viewer().zoom).toHaveBeenCalledWith(1 / (1.15 * 1.1))
+    expect(viewer().zoom).toHaveBeenCalledWith(1 / 1.1)
+  })
+
+  it('frames on the width of a view narrower than it is tall', async () => {
+    FakeViewer.atoms = [{ x: 0, y: 0, z: 0, elem: 'C' }]
+    const width = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
+    const height = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    try {
+      await setup({ value: PDB_WATER, format: 'pdb', style: 'stick' })
+    } finally {
+      width.mockRestore()
+      height.mockRestore()
+    }
+    expect(viewer().zoom).toHaveBeenCalledWith(0.5 / 1.1)
+  })
+
+  it('draws an unknown style as balls and sticks, framed like them', async () => {
+    FakeViewer.atoms = [{ x: 0, y: 0, z: 0, elem: 'C' }]
+    await setup({ value: PDB_WATER, format: 'pdb', style: 'balls' as MolViewerState['style'] })
+    expect(viewer().setStyle).toHaveBeenCalledWith({}, { stick: { radius: 0.15 }, sphere: { scale: 0.25 } })
+    expect(viewer().zoom).toHaveBeenCalledWith(1 / 1.1)
+  })
+
+  it('explains a block that holds no atom 3Dmol can read', async () => {
+    FakeViewer.atoms = []
+    await setup({ value: 'pas un fichier', format: 'xyz', spin: true })
+    expect(status()).toBe('Le bloc XYZ ne contient aucun atome lisible. Vérifiez son contenu et `format`.')
+    expect(viewer().zoom).not.toHaveBeenCalled()
+    expect(viewer().spin).toHaveBeenLastCalledWith(false)
+  })
+
+  it('reads a height given as a number in pixels', async () => {
+    await setup({ value: '', height: 300 })
+    const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="img"]')
+    expect(box?.style.height).toBe('300px')
   })
 
   it('names the molecule for a screen reader and under the view', async () => {

@@ -1,39 +1,27 @@
 import type { Molecule } from 'openchemlib'
+import { loadOnce } from '../utils/load-once'
 
 /** The OpenChemLib module: its types only, the code is loaded on demand. */
 export type OpenChemLib = typeof import('openchemlib')
 
-let loading: Promise<OpenChemLib> | undefined
-
 /**
- * Loads OpenChemLib (about 340 kB gzipped) the first time an editor needs it: a dynamic import puts the library
+ * Loads OpenChemLib (about 340 kB gzipped) the first time a component needs it: a dynamic import puts the library
  * in its own chunk, out of the main bundle and out of the chunk of the component.
  */
-export function loadOpenChemLib(): Promise<OpenChemLib> {
-  loading ??= import(/* webpackChunkName: "openchemlib" */ 'openchemlib').catch((error) => {
-    // a failed load (network) is tried again by the next editor
-    loading = undefined
-    throw error
-  })
-  return loading
-}
+export const loadOpenChemLib = loadOnce(
+  (): Promise<OpenChemLib> => import(/* webpackChunkName: "openchemlib" */ 'openchemlib')
+)
 
 /** Where the build of the app copies the data files of OpenChemLib (`apps/web/project.json`). */
 const RESOURCES_URL = '/assets/vendors/openchemlib/resources.json'
-
-let registering: Promise<void> | undefined
 
 /**
  * Registers the data files of OpenChemLib (about 470 kB gzipped: bond lengths, torsion angles), which its 3D
  * conformer generator needs, the first time a molecule is shown in 3D.
  */
-export function loadOpenChemLibResources(ocl: OpenChemLib): Promise<void> {
-  registering ??= ocl.Resources.registerFromUrl(RESOURCES_URL).catch((error) => {
-    registering = undefined
-    throw error
-  })
-  return registering
-}
+export const loadOpenChemLibResources = loadOnce(
+  (ocl: OpenChemLib): Promise<void> => ocl.Resources.registerFromUrl(RESOURCES_URL)
+)
 
 /** A MOLfile spans several lines and ends with `M  END`; a SMILES is a single word. */
 export function isMolfile(text: string): boolean {

@@ -13,14 +13,14 @@ Le composant MolViewer affiche une molécule en trois dimensions, avec [3Dmol.js
 
 Le plus simple est le SMILES : le composant ajoute les hydrogènes et calcule une géométrie plausible avec [OpenChemLib](https://github.com/cheminfo/openchemlib-js), toujours la même pour une même molécule. Un MOLfile dessiné à plat, sans coordonnées en z, est traité de la même façon. Une géométrie précise (cristallographie, calcul quantique) se donne en MOLfile 3D, en PDB ou en XYZ : le composant l'affiche telle quelle.
 
-Un SMILES ou un MOLfile illisible affiche un message d'erreur à la place de la molécule. Une molécule vide n'affiche rien.
+Un SMILES, un MOLfile ou un bloc PDB ou XYZ illisible affiche un message d'erreur à la place de la molécule. Une molécule vide n'affiche rien.
 
 ### Style, légende et rotation
 
 - `style` : `ballstick` (boules et bâtonnets, par défaut), `stick` (bâtonnets) ou `sphere` (sphères, le modèle compact).
 - `label` : le nom de la molécule, affiché sous la vue et lu par les lecteurs d'écran. Laissez-le vide quand l'exercice demande de reconnaître la molécule.
 - `spin` : la molécule tourne sur elle-même. La rotation reste arrêtée pour une personne qui a demandé moins d'animations à son système.
-- `height` : la hauteur de la vue (`320px` par défaut). La largeur suit celle de l'exercice.
+- `height` : la hauteur de la vue (`320px` par défaut), en valeur CSS ou en pixels si c'est un nombre. La largeur suit celle de l'exercice.
 
 Le fond de la vue suit le thème de PLaTon.
 

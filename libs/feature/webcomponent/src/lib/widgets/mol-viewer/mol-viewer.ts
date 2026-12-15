@@ -6,7 +6,7 @@ export interface MolViewerState extends IWebComponent {
   style: 'stick' | 'ballstick' | 'sphere'
   label: string
   spin: boolean
-  height: string
+  height: string | number
 }
 
 export const MolViewerComponentDefinition = defineWebComponent({
@@ -51,9 +51,9 @@ export const MolViewerComponentDefinition = defineWebComponent({
           "Faire tourner la molécule sur elle-même ? Jamais pour une personne qui a demandé moins d'animations à son système.",
       },
       height: {
-        type: 'string',
+        type: ['string', 'number'],
         default: '320px',
-        description: "La hauteur de la vue (valeur CSS : '320px', '40vh').",
+        description: "La hauteur de la vue, en valeur CSS ('320px', '40vh') ou en pixels si un nombre est fourni.",
       },
     },
   },

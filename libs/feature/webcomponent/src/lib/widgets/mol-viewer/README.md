@@ -23,10 +23,11 @@ maintaining the component.
   this off (`autoDestroy: false`): a view detached for a moment, while Angular moves its element, would be
   destroyed while the component still uses it.
 - `backgroundAlpha: 0` makes the view transparent, so the background of its box follows the theme.
-- `zoomTo()` fits the sphere that holds the atom centres, never narrower than `minimumZoomToDistance` (5 Å
-  by default, which leaves a small molecule tiny), and leaves out the drawn radius of the atoms. The
-  component lowers that radius to 1 Å, then zooms back by the share the atoms take in the chosen style
-  (`frame()`), with a 10% margin.
+- `zoomTo()` fits the sphere that holds the atom centres to the height of the view, never narrower than
+  `minimumZoomToDistance` (5 Å by default, which leaves a small molecule tiny), and leaves out the drawn
+  radius of the atoms. The component lowers that radius to 1 Å, then zooms back (`frame()`) so that every atom
+  stays whole, drawn with the van der Waals radius 3Dmol gives its element (`GLModel.vdwRadii`) and the scale
+  of the style, with a 10% margin, and by the width of a view narrower than it is tall.
 
 ## Conformer data
 
