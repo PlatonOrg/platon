@@ -1,27 +1,32 @@
 import type { Molecule } from 'openchemlib'
-import { loadOnce } from '../utils/load-once'
+import { MemoizedPromise } from '@platon/core/common'
 
 /** The OpenChemLib module: its types only, the code is loaded on demand. */
 export type OpenChemLib = typeof import('openchemlib')
 
 /**
  * Loads OpenChemLib (about 340 kB gzipped) the first time a component needs it: a dynamic import puts the library
- * in its own chunk, out of the main bundle and out of the chunk of the component.
+ * in its own chunk, out of the main bundle and out of the chunk of the component. The bundler
+ * keeps a loaded chunk, and tries a failed one again: the next calls download nothing.
  */
-export const loadOpenChemLib = loadOnce(
-  (): Promise<OpenChemLib> => import(/* webpackChunkName: "openchemlib" */ 'openchemlib')
-)
+export function loadOpenChemLib(): Promise<OpenChemLib> {
+  return import(/* webpackChunkName: "openchemlib" */ 'openchemlib')
+}
 
 /** Where the build of the app copies the data files of OpenChemLib (`apps/web/project.json`). */
 const RESOURCES_URL = '/assets/vendors/openchemlib/resources.json'
 
+let resources: MemoizedPromise<void> | undefined
+
 /**
  * Registers the data files of OpenChemLib (about 470 kB gzipped: bond lengths, torsion angles), which its 3D
- * conformer generator needs, the first time a molecule is shown in 3D.
+ * conformer generator needs, the first time a molecule is shown in 3D. `registerFromUrl` downloads them on every
+ * call: the views of a page share one download, and a failed one is tried again by the next view.
  */
-export const loadOpenChemLibResources = loadOnce(
-  (ocl: OpenChemLib): Promise<void> => ocl.Resources.registerFromUrl(RESOURCES_URL)
-)
+export function loadOpenChemLibResources(ocl: OpenChemLib): Promise<void> {
+  resources ??= new MemoizedPromise(() => ocl.Resources.registerFromUrl(RESOURCES_URL), { retryOnError: true })
+  return resources.execute()
+}
 
 /** A MOLfile spans several lines and ends with `M  END`; a SMILES is a single word. */
 export function isMolfile(text: string): boolean {
