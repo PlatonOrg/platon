@@ -455,81 +455,98 @@ describe('ActivityService', () => {
   })
 
   describe('update', () => {
+    const where = { id: 'activity-1', courseId: 'course-1' }
+
     it("devrait lever une NotFoundResponse si l'activité n'existe pas", async () => {
       repository.findOne.mockResolvedValue(null)
 
       await expect(service.update('course-1', 'activity-1', {})).rejects.toBeInstanceOf(NotFoundResponse)
+      expect(repository.update).not.toHaveBeenCalled()
     })
 
-    it('devrait appeler le guard avant la sauvegarde', async () => {
+    it("devrait appeler le guard avant l'écriture", async () => {
       const activity = buildActivity()
       repository.findOne.mockResolvedValue(activity)
-      repository.save.mockResolvedValue(activity)
-      const guard = jest.fn()
+      const guard = jest.fn().mockRejectedValue(new Error('refused'))
 
-      await service.update('course-1', 'activity-1', {}, guard)
+      await expect(service.update('course-1', 'activity-1', { graded: true }, guard)).rejects.toThrow('refused')
 
       expect(guard).toHaveBeenCalledWith(activity)
+      expect(repository.update).not.toHaveBeenCalled()
     })
 
-    it('devrait fusionner activitySettings dans source.variables.settings', async () => {
-      const activity = buildActivity({ source: { variables: {} } as never })
-      repository.findOne.mockResolvedValue(activity)
-      repository.save.mockImplementation(async (a) => a as ActivityEntity)
+    it('devrait écrire activitySettings dans source.variables.settings', async () => {
+      repository.findOne.mockResolvedValue(buildActivity({ source: { variables: {} } as never }))
 
       await service.update('course-1', 'activity-1', { activitySettings: { foo: 'bar' } as never })
 
-      expect(activity.source.variables.settings).toEqual({ foo: 'bar' })
+      expect(repository.update).toHaveBeenCalledWith(where, { source: { variables: { settings: { foo: 'bar' } } } })
     })
 
-    it('devrait retirer les colonnes virtuelles avant la sauvegarde', async () => {
-      const activity = buildActivity()
-      repository.findOne.mockResolvedValue(activity)
-      // Snapshot pris au moment de l'appel : l'objet est le même que celui muté ensuite par
-      // addVirtualColumns, donc l'inspecter après résolution de update() verrait déjà "state" réapparu.
-      let savedArg: Partial<ActivityEntity> | undefined
-      repository.save.mockImplementation(async (a) => {
-        savedArg = { ...(a as ActivityEntity) }
-        return a as ActivityEntity
+    it('devrait écrire les champs de UpdateActivity, hidden compris', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
+      const openAt = new Date('2026-01-05T08:00:00Z')
+
+      const result = await service.update('course-1', 'activity-1', {
+        openAt,
+        closeAt: null,
+        colorHue: 120,
+        hidden: true,
+        ignoreRestrictions: false,
+        code: 'ABC123',
+        graded: true,
       })
 
-      await service.update('course-1', 'activity-1', { code: 'ABC123' })
-
-      expect(savedArg?.code).toBe('ABC123')
-      expect(savedArg?.title).toBeUndefined()
-      expect(savedArg?.state).toBeUndefined()
+      expect(repository.update).toHaveBeenCalledWith(where, {
+        openAt,
+        closeAt: null,
+        colorHue: 120,
+        hidden: true,
+        ignoreRestrictions: false,
+        code: 'ABC123',
+        graded: true,
+      })
+      expect(result).toMatchObject({ id: 'activity-1', hidden: true, graded: true, code: 'ABC123' })
     })
 
-    it("devrait enregistrer qu'une activité est notée", async () => {
-      const activity = buildActivity()
-      repository.findOne.mockResolvedValue(activity)
-      repository.save.mockImplementation(async (a) => a as ActivityEntity)
-
-      await service.update('course-1', 'activity-1', { graded: true })
-
-      expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ graded: true }))
-    })
-
-    it('update ignore id, courseId et creatorId', async () => {
+    it('devrait ignorer les champs que UpdateActivity ne déclare pas', async () => {
       repository.findOne.mockResolvedValue(buildActivity())
-      let saved: Partial<ActivityEntity> | undefined
-      repository.save.mockImplementation(async (a) => ((saved = { ...(a as ActivityEntity) }), a as ActivityEntity))
 
-      await service.update('course-1', 'activity-1', { id: 'x', courseId: 'course-2', creatorId: 'evil' } as never)
+      await service.update('course-1', 'activity-1', {
+        graded: true,
+        id: 'spoofed',
+        courseId: 'course-2',
+        creatorId: 'spoofed',
+        sectionId: 'section-of-course-2',
+        restrictions: [{ restriction: [] }],
+        source: { variables: {} },
+        isChallenge: true,
+        order: 0,
+        createdAt: new Date(0),
+        title: 'virtual',
+      } as never)
 
-      expect(saved).toMatchObject({ id: 'activity-1', courseId: 'course-1', creatorId: 'creator-1' })
+      expect(repository.update).toHaveBeenCalledWith(where, { graded: true })
+    })
+
+    it('ne devrait rien écrire quand le corps ne nomme aucun champ modifiable', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
+
+      const result = await service.update('course-1', 'activity-1', { sectionId: 'x' } as never)
+
+      expect(repository.update).not.toHaveBeenCalled()
+      expect(result).toMatchObject({ id: 'activity-1' })
     })
   })
 
   describe('updateRestrictions', () => {
-    it('devrait déléguer à update avec les restrictions', async () => {
-      const activity = buildActivity()
-      repository.findOne.mockResolvedValue(activity)
-      repository.save.mockResolvedValue(activity)
+    it('devrait écrire les restrictions', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
+      const restrictions = [{ restriction: [{ type: 'Others', config: { enabled: true } }] }] as never
 
-      await service.updateRestrictions('course-1', 'activity-1', [])
+      await service.updateRestrictions('course-1', 'activity-1', restrictions)
 
-      expect(repository.save).toHaveBeenCalled()
+      expect(repository.update).toHaveBeenCalledWith({ id: 'activity-1', courseId: 'course-1' }, { restrictions })
     })
   })
 
@@ -737,6 +754,24 @@ describe('ActivityService', () => {
         creatorId: 'spoofed-creator',
       })
       expect(fileService.compile).not.toHaveBeenCalled()
+    })
+
+    it('devrait ne garder que sectionId, openAt, closeAt et isChallenge pour une création', async () => {
+      const openAt = new Date('2026-01-05T08:00:00Z')
+
+      const result = await service.fromInput({
+        sectionId: 'section-1',
+        openAt,
+        isChallenge: true,
+        order: 0,
+        hidden: true,
+        graded: true,
+        code: 'ABC123',
+        restrictions: [{ restriction: [] }],
+        source: { variables: { title: 'spoofed' } },
+      } as never)
+
+      expect({ ...result }).toEqual({ sectionId: 'section-1', openAt, isChallenge: true })
     })
 
     it('devrait compiler la source et retirer resourceId/resourceVersion pour une création', async () => {

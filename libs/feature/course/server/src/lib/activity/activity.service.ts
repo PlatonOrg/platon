@@ -17,6 +17,7 @@ import { ResourceEntity, ResourceFileService, ResourceService } from '@platon/fe
 import { isUUID } from 'class-validator'
 import { CLS_REQ } from 'nestjs-cls'
 import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm'
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity'
 import { Optional } from 'typescript-optional'
 import { ActivityMemberService } from '../activity-member/activity-member.service'
 import { ActivityMemberView } from '../activity-member/activity-member.view'
@@ -40,6 +41,19 @@ import { diffActivityExercises, planActivityReload } from './activity-reload'
 import { changedExerciseVariables, exerciseReloadRisks } from './exercise-merge'
 
 type ActivityGuard = (activity: ActivityEntity) => void | Promise<void>
+
+/** The columns of an activity the service writes after its creation (`color_hue` is nullable). */
+type ActivityColumns = Partial<
+  Pick<
+    ActivityEntity,
+    'openAt' | 'closeAt' | 'hidden' | 'ignoreRestrictions' | 'code' | 'graded' | 'restrictions' | 'source'
+  >
+> & { colorHue?: number | null }
+
+/** `fields` without the ones left undefined: a body that leaves a field out does not change it. */
+function definedFields<T extends object>(fields: T): Partial<T> {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>
+}
 
 const ACCESS_CODE_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const ACCESS_CODE_LENGTH = 6
@@ -289,19 +303,38 @@ export class ActivityService {
     })
   }
 
+  /**
+   * Changes the fields of `UpdateActivity` that `input` holds, and nothing else: the validation pipe
+   * keeps the fields its DTO does not declare, such as another course's `sectionId`.
+   */
   async update(
     courseId: string,
     activityId: string,
-    changes: Partial<ActivityEntity>,
+    input: UpdateActivity,
     guard?: ActivityGuard
   ): Promise<ActivityEntity> {
-    const activity = await this.repository.findOne({
-      where: {
-        courseId,
-        id: activityId,
-      },
-    })
+    const { openAt, closeAt, colorHue, hidden, ignoreRestrictions, code, graded, activitySettings } = input
+    return this.write(
+      courseId,
+      activityId,
+      { openAt, closeAt, colorHue, hidden, ignoreRestrictions, code, graded },
+      activitySettings,
+      guard
+    )
+  }
 
+  /**
+   * Writes the defined `columns` of an activity of the course, and `activitySettings` into its
+   * source. Nothing is written when there is nothing to change.
+   */
+  private async write(
+    courseId: string,
+    activityId: string,
+    columns: ActivityColumns,
+    activitySettings: ActivitySettings | undefined,
+    guard?: ActivityGuard
+  ): Promise<ActivityEntity> {
+    const activity = await this.repository.findOne({ where: { courseId, id: activityId } })
     if (!activity) {
       throw new NotFoundResponse(`CourseActivity not found: ${activityId}`)
     }
@@ -310,37 +343,19 @@ export class ActivityService {
       await guard(activity)
     }
 
-    const {
-      // immuables fields: never read the from request body
-      id: _id,
-      courseId: _courseId,
-      creatorId: _creatorId,
-
-      // Virtual / calulated column should not be persisted
-      title: _title,
-      state: _state,
-      timeSpent: _timeSpent,
-      resourceId: _resourceId,
-      exerciseCount: _exerciseCount,
-      progression: _progression,
-      permissions: _permissions,
-
-      activitySettings,
-      ...persistedChanges
-    } = changes
-
+    const changes = definedFields(columns)
     if (activitySettings !== undefined) {
-      if (!activity.source.variables) {
-        activity.source.variables = {} as ActivityVariables
-      }
-      activity.source.variables.settings = activitySettings
+      activity.source.variables = { ...activity.source.variables, settings: activitySettings }
+      changes.source = activity.source
     }
 
-    Object.assign(activity, persistedChanges)
+    if (Object.keys(changes).length > 0) {
+      await this.repository.update({ id: activityId, courseId }, changes as QueryDeepPartialEntity<ActivityEntity>)
+      Object.assign(activity, changes)
+    }
 
-    const result = await this.repository.save(activity)
-    await this.addVirtualColumns(result)
-    return result
+    await this.addVirtualColumns(activity)
+    return activity
   }
 
   async updateRestrictions(
@@ -349,7 +364,7 @@ export class ActivityService {
     restrictions: RestrictionList[],
     guard?: ActivityGuard
   ): Promise<ActivityEntity> {
-    return this.update(courseId, activityId, { restrictions }, guard)
+    return this.write(courseId, activityId, { restrictions }, undefined, guard)
   }
 
   async reload(
@@ -486,7 +501,7 @@ export class ActivityService {
 
     await this.activityDatesService.reopenOrCloseAllRestrictions(activity, false)
     this.eventService.emit<OnCloseActivityEventPayload>(ON_CLOSE_ACTIVITY_EVENT, { activityId })
-    return this.update(courseId, activityId, { closeAt: new Date(), restrictions: activity.restrictions })
+    return this.write(courseId, activityId, { closeAt: new Date(), restrictions: activity.restrictions }, undefined)
   }
 
   async reopen(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityEntity> {
@@ -499,7 +514,7 @@ export class ActivityService {
     }
     await this.activityDatesService.reopenOrCloseAllRestrictions(activity, true)
     this.eventService.emit<OnReopenActivityEventPayload>(ON_REOPEN_ACTIVITY_EVENT, { activityId })
-    return this.update(courseId, activityId, { closeAt: null, restrictions: activity.restrictions })
+    return this.write(courseId, activityId, { closeAt: null, restrictions: activity.restrictions }, undefined)
   }
 
   async regenerateCode(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityEntity> {
@@ -510,7 +525,7 @@ export class ActivityService {
     if (guard) {
       await guard(activity)
     }
-    return this.update(courseId, activityId, { code: generateAccessCode() })
+    return this.write(courseId, activityId, { code: generateAccessCode() }, undefined)
   }
 
   async delete(courseId: string, activityId: string, guard?: ActivityGuard) {
@@ -544,17 +559,14 @@ export class ActivityService {
     await consumer(activity)
   }
 
-  async fromInput(input: CreateActivity | UpdateActivity): Promise<ActivityEntity> {
+  /**
+   * The activity `input` creates: its source compiled from the resource it names, and the fields of
+   * `CreateActivity` a client may set. The route sets the course and the creator.
+   */
+  async fromInput(input: CreateActivity): Promise<ActivityEntity> {
     const activity = new ActivityEntity()
 
-    // don't change DTO object
-    const payload: Record<string, unknown> = { ...input }
-    const resourceId = payload['resourceId']
-    const resourceVersion = payload['resourceVersion'] as string | undefined
-
-    // use to compile the resource
-    delete payload['resourceId']
-    delete payload['resourceVersion']
+    const { resourceId, resourceVersion, sectionId, openAt, closeAt, isChallenge } = input
 
     try {
       if (typeof resourceId === 'string' && resourceId.length > 0) {
@@ -581,9 +593,7 @@ export class ActivityService {
       throw error
     }
 
-    const { id: _id, courseId: _courseId, creatorId: _creatorId, ...allowed } = payload
-
-    Object.assign(activity, allowed)
+    Object.assign(activity, definedFields({ sectionId, openAt, closeAt, isChallenge }))
     return activity
   }
 

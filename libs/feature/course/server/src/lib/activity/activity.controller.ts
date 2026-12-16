@@ -136,10 +136,8 @@ export class ActivityController {
     @UUIDParam('activityId') activityId: string,
     @Body() input: UpdateCourseActivityDTO
   ): Promise<ItemResponse<ActivityDTO>> {
-    // Checked before `fromInput`, which compiles the resource the body names.
     await this.permissionsService.ensureActivityWritePermission(activityId, req)
-    const changes = await this.activityService.fromInput(input)
-    const activity = await this.activityService.update(courseId, activityId, { ...changes })
+    const activity = await this.activityService.update(courseId, activityId, input)
     return new ItemResponse({
       resource: Mapper.map(activity, ActivityDTO),
     })
