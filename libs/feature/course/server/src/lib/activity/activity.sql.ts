@@ -1,4 +1,10 @@
 /**
+ * An activity is hidden when it or its section is. Reads `activity` and its section joined as
+ * `section`; through a LEFT JOIN an activity without section has NULL flags, read as visible.
+ */
+export const HIDDEN_ACTIVITY = '(COALESCE(activity.hidden, false) OR COALESCE(section.hidden, false))'
+
+/**
  * The activities `where` selects, with what decides who they are open to: `id`, `course_id`,
  * `creator_id` and `has_group_members` (one of its groups holds someone). Read once per activity,
  * whatever the number of people.

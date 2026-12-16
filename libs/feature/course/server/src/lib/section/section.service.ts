@@ -72,7 +72,7 @@ export class CourseSectionService {
     })
   }
 
-  /** Renames,hide or moves a section of the course: its name,visibility and its order are all a client may change. */
+  /** Renames, hides or moves a section of the course: its name, visibility and order are all a client may change. */
   async update(courseId: string, sectionId: string, changes: UpdateCourseSection): Promise<CourseSectionEntity> {
     return this.dataSource.transaction(async (manager) => {
       const section = await manager.findOne(CourseSectionEntity, {

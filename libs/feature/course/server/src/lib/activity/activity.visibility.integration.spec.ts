@@ -22,7 +22,7 @@ import { CourseMemberService } from '../course-member/course-member.service'
 import { CourseNotificationService } from '../course-notification/course-notification.service'
 import { ActivityDatesService } from './activity-dates.service'
 
-describe('ActivityService : activités et sections cachées (intégration)', () => {
+describe('ActivityService: hidden activities and sections (integration)', () => {
   let testDb: TestDatabase
   let dataSource: DataSource
   let userRepo: Repository<UserEntity>
@@ -125,13 +125,11 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     await dataSource.query('TRUNCATE "Activities","CourseSections","CourseMembers","Courses","Users" CASCADE')
   })
 
-  /** Create the course with activities, members and section.
-   * For the activities :
-   *  A: visible / section visible   B: hidden / section visible
-   *  C: visible / section hidden    D: hidden / section hidden
-   *
-   * @return { course, student, teacher, ids: { A, B, C, D } }
-   * A,B,C,D are the activities Id.
+  /**
+   * A course taught by `teacher`, who created its four activities, and studied by `student`:
+   *  A: visible, section visible   B: hidden, section visible
+   *  C: visible, section hidden    D: hidden, section hidden
+   * `ids` holds the identifiers of A, B, C and D.
    */
   const seed = async () => {
     const studentToSave = userRepo.create({
@@ -206,7 +204,7 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     return { course, student, teacher, ids }
   }
 
-  it('search : un étudiant ne voit que A, alors qu’il est membre des quatre', async () => {
+  it('search lists only A to a student, a member of all four', async () => {
     const { course, student, ids } = await seed()
     request.user = student
     courseMemberService.hasWritePermission.mockResolvedValue(false)
@@ -217,7 +215,7 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     expect(total).toBe(1)
   })
 
-  it("search : un utilisateur avec droit d'écriture voit les quatre", async () => {
+  it('search lists all four to who may change the course', async () => {
     const { course, teacher } = await seed()
     request.user = teacher
     courseMemberService.hasWritePermission.mockResolvedValue(true)
@@ -225,7 +223,7 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     expect((await service.search(course.id))[1]).toBe(4)
   })
 
-  it("search : le créateur voit ses activités cachées, sans droit d'écriture sur le cours", async () => {
+  it('search lists the hidden activities to their creator, who may not change the course', async () => {
     const { course, teacher, ids } = await seed()
     request.user = teacher
     courseMemberService.hasWritePermission.mockResolvedValue(false)
@@ -237,10 +235,10 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
   })
 
   it.each([
-    ['un étudiant', 'student', false],
-    ["un utilisateur avec droit d'écriture", 'teacher', true],
-    ["le créateur sans droit d'écriture sur le cours", 'teacher', false],
-  ] as const)('listedTo : %s reçoit les activités que search lui liste', async (_, who, canWrite) => {
+    ['a student', 'student', false],
+    ['who may change the course', 'teacher', true],
+    ['the creator, who may not change the course', 'teacher', false],
+  ] as const)('listedTo gives %s the activities search lists', async (_, who, canWrite) => {
     const seeded = await seed()
     const user = seeded[who]
     request.user = user
@@ -252,7 +250,7 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     expect(listed.map((a) => a.id).sort()).toEqual(items.map((a) => a.id).sort())
   })
 
-  it.each(['B', 'C', 'D'] as const)('findByCourseId : %s est introuvable pour un étudiant', async (key) => {
+  it.each(['B', 'C', 'D'] as const)('findByCourseId does not find %s for a student', async (key) => {
     const { course, student, ids } = await seed()
     request.user = student
     courseMemberService.hasWritePermission.mockResolvedValue(false)
@@ -270,11 +268,11 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
     await expect(service.isHidden(ids[key])).resolves.toBe(expected)
   })
 
-  it('isHidden renvoie false pour un id inconnu (l’appelant doit vérifier l’existence)', async () => {
+  it('isHidden is false for an unknown id: the caller checks that the activity exists', async () => {
     await expect(service.isHidden('00000000-0000-0000-0000-000000000000')).resolves.toBe(false)
   })
 
-  it('cacher une section masque ses activités', async () => {
+  it('hiding a section hides its activities', async () => {
     const { course, student, ids } = await seed()
     request.user = student
     courseMemberService.hasWritePermission.mockResolvedValue(false)

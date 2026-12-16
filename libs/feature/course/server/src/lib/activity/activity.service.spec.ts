@@ -142,10 +142,9 @@ describe('ActivityService', () => {
         { userId: 'user-1' }
       )
       expect(qb.leftJoin).toHaveBeenCalledWith('activity.section', 'section')
-      expect(qb.andWhere).toHaveBeenCalledWith(
-        '((COALESCE(activity.hidden, false) = false AND COALESCE(section.hidden, false) = false) OR activity.creator_id = :creatorId)',
-        { creatorId: 'user-1' }
-      )
+      expect(qb.andWhere).toHaveBeenCalledWith(expect.stringContaining('activity.creator_id = :creatorId'), {
+        creatorId: 'user-1',
+      })
     })
 
     it("devrait donner au créateur les droits d'écriture sur son activité, sans droit d'écriture sur le cours", async () => {

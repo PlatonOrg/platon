@@ -23,6 +23,7 @@ import { ActivityMemberService } from '../activity-member/activity-member.servic
 import { ActivityMemberView } from '../activity-member/activity-member.view'
 import { CourseNotificationService } from '../course-notification/course-notification.service'
 import { ActivityEntity } from './activity.entity'
+import { HIDDEN_ACTIVITY } from './activity.sql'
 import {
   ON_CLOSE_ACTIVITY_EVENT,
   ON_RELOAD_ACTIVITY_EVENT,
@@ -116,23 +117,24 @@ export class ActivityService {
     return right
   }
 
-  /** true if activity or section is hidden. */
+  /** Whether the activity or its section is hidden; false for an unknown id. */
   async isHidden(activityId: string): Promise<boolean> {
     const count = await this.repository
       .createQueryBuilder('activity')
       .leftJoin('activity.section', 'section')
       .where('activity.id = :id', { id: activityId })
-      .andWhere('(activity.hidden = true OR section.hidden = true)')
+      .andWhere(HIDDEN_ACTIVITY)
       .getCount()
     return count > 0
   }
 
   /** Keeps the activities that are not hidden, nor their section, and those the user created. */
   private applyVisibility(qb: SelectQueryBuilder<ActivityEntity>, userId: string): void {
-    // LEFT JOIN for an activity without section; COALESCE reads a NULL flag as not hidden.
     qb.leftJoin('activity.section', 'section').andWhere(
-      '((COALESCE(activity.hidden, false) = false AND COALESCE(section.hidden, false) = false) OR activity.creator_id = :creatorId)',
-      { creatorId: userId }
+      `(NOT ${HIDDEN_ACTIVITY} OR activity.creator_id = :creatorId)`,
+      {
+        creatorId: userId,
+      }
     )
   }
 
@@ -211,7 +213,7 @@ export class ActivityService {
     return activity
   }
 
-  /** @internal unsafe : don't check if the activity are hidden or the write permission*/
+  /** @internal Unsafe: checks neither visibility nor write permission. */
   async findByActivityId(activityId: string): Promise<Optional<ActivityEntity>> {
     const qb = this.repository.createQueryBuilder('activity')
     qb.andWhere(`activity.id = :id`, { id: activityId })
@@ -224,7 +226,7 @@ export class ActivityService {
     return Optional.ofNullable(activity)
   }
 
-  /** @internal unsafe : don't check if the activity are hidden or the write permission*/
+  /** @internal Unsafe: checks neither visibility nor write permission. */
   async findActivitiesByCourseId(courseId: string): Promise<Optional<ActivityEntity[]>> {
     //without using createQueryBuilder because we need to use the member view and it's not implemented on discord yet.
     const activities = await this.repository.find({
@@ -587,7 +589,7 @@ export class ActivityService {
 
         const resource = await this.resourceService.findByIdOrCode(resourceId)
         resource.ifPresent((existingResource) => {
-          throw new NotFoundResponse(`Erreur lord du chargement de l'activité: ${existingResource.name}`)
+          throw new NotFoundResponse(`Cannot load the activity from resource: ${existingResource.name}`)
         })
       }
       throw error
@@ -598,7 +600,7 @@ export class ActivityService {
   }
 
   private createQueryBuilder(courseId: string, user: User, canSeeAllActivities: boolean) {
-    // Role are check from the course role and not the plateform role
+    // Access follows the role in the course, never the platform role.
     const baseQuery = this.repository.createQueryBuilder('activity')
 
     if (canSeeAllActivities) {

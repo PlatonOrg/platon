@@ -22,7 +22,7 @@ const NEW_ACTIVITY_MEMBER_VIEW = `
   WHERE cm.user_id IS NOT NULL
 `
 
-// Vue historique : SQL repris du up de la migration jointe.
+// The view as the previous migrations left it, restored by `down`.
 const OLD_ACTIVITY_MEMBER_VIEW = `
   -- Define a Common Table Expression (CTE) to select activity users
   WITH activity_users AS (
