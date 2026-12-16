@@ -219,10 +219,20 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
     this.cdr.markForCheck()
   }
 
-  /** Adds `model` to the view and returns its atoms: none for a block 3Dmol cannot read. */
+  /**
+   * Adds `model` to the view and returns its atoms: none for a block 3Dmol cannot read.
+   * 3Dmol drops the hydrogens of a PDB block by default, keeps those of a MOLfile and of an XYZ block, and its
+   * `keepH` option does nothing for XYZ: the model is read whole, then its hydrogens are removed here when they
+   * are hidden, so that every format shows the same atoms.
+   */
   private addModel(viewer: GLViewer, model: NonNullable<Model>): AtomSpec[] {
     try {
-      viewer.addModel(model.data, model.format)
+      const added = viewer.addModel(model.data, model.format, { keepH: true })
+      if (this.state.showHydrogens === false) {
+        const hydrogens = added.selectedAtoms({ elem: 'H' })
+        // a molecule made of hydrogens alone (H2) keeps them: hiding them would leave nothing to show
+        if (hydrogens.length < added.selectedAtoms({}).length) added.removeAtoms(hydrogens)
+      }
       const atoms = viewer.selectedAtoms({})
       if (!atoms.length) viewer.clear()
       return atoms

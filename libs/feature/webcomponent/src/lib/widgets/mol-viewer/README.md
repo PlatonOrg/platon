@@ -22,6 +22,9 @@ maintaining the component.
 - 3Dmol also destroys a view by itself, a moment after its container leaves the page. The component turns
   this off (`autoDestroy: false`): a view detached for a moment, while Angular moves its element, would be
   destroyed while the component still uses it.
+- 3Dmol drops the hydrogens of a PDB block unless `keepH` is set, keeps those of a MOLfile, and ignores `keepH`
+  for XYZ. The component always reads the model with `keepH: true`, then removes its hydrogens itself
+  (`GLModel.removeAtoms`) when `showHydrogens` is off, so every format shows the same atoms.
 - `backgroundAlpha: 0` makes the view transparent, so the background of its box follows the theme.
 - `zoomTo()` fits the sphere that holds the atom centres to the height of the view, never narrower than
   `minimumZoomToDistance` (5 Å by default, which leaves a small molecule tiny), and leaves out the drawn

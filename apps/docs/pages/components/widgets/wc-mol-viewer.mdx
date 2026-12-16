@@ -32,9 +32,10 @@ Le plus simple est le SMILES : le composant ajoute les hydrogènes et calcule un
 
 Un SMILES, un MOLfile ou un bloc PDB ou XYZ illisible affiche un message d'erreur à la place de la molécule. Une molécule vide n'affiche rien.
 
-### Style, légende et rotation
+### Style, hydrogènes, légende et rotation
 
 - `style` : `ballstick` (boules et bâtonnets, par défaut), `stick` (bâtonnets) ou `sphere` (sphères, le modèle compact).
+- `showHydrogens` : afficher les hydrogènes (oui par défaut), quel que soit le format. Un SMILES ou un MOLfile plan reçoit les siens avec le calcul de sa géométrie ; un MOLfile 3D, un bloc PDB ou XYZ montre ceux qu'il contient. Masquez-les pour alléger une grosse molécule.
 - `label` : le nom de la molécule, affiché sous la vue et lu par les lecteurs d'écran. Laissez-le vide quand l'exercice demande de reconnaître la molécule.
 - `spin` : la molécule tourne sur elle-même. La rotation reste arrêtée pour une personne qui a demandé moins d'animations à son système.
 - `height` : la hauteur de la vue (`320px` par défaut), en valeur CSS ou en pixels si c'est un nombre. La largeur suit celle de l'exercice.
@@ -111,6 +112,11 @@ La vue ne se manipule ni au clavier ni avec un lecteur d'écran, qui annonce seu
       ],
       "description": "Le rendu : bâtonnets, boules et bâtonnets, ou sphères (modèle compact)."
     },
+    "showHydrogens": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher les hydrogènes, quel que soit le format de value. À masquer pour alléger une grosse molécule : seul son squelette reste affiché."
+    },
     "label": {
       "type": "string",
       "default": "",
@@ -164,6 +170,11 @@ La vue ne se manipule ni au clavier ni avec un lecteur d'écran, qui annonce seu
         "sphere"
       ],
       "description": "Le rendu : bâtonnets, boules et bâtonnets, ou sphères (modèle compact)."
+    },
+    "showHydrogens": {
+      "type": "boolean",
+      "default": true,
+      "description": "Afficher les hydrogènes, quel que soit le format de value. À masquer pour alléger une grosse molécule : seul son squelette reste affiché."
     },
     "label": {
       "type": "string",

@@ -4,6 +4,7 @@ export interface MolViewerState extends IWebComponent {
   value: string
   format: 'smiles' | 'mol' | 'pdb' | 'xyz'
   style: 'stick' | 'ballstick' | 'sphere'
+  showHydrogens: boolean
   label: string
   spin: boolean
   height: string | number
@@ -37,6 +38,12 @@ export const MolViewerComponentDefinition = defineWebComponent({
         default: 'ballstick',
         enum: ['stick', 'ballstick', 'sphere'],
         description: 'Le rendu : bâtonnets, boules et bâtonnets, ou sphères (modèle compact).',
+      },
+      showHydrogens: {
+        type: 'boolean',
+        default: true,
+        description:
+          'Afficher les hydrogènes, quel que soit le format de `value`. À masquer pour alléger une grosse molécule : seul son squelette reste affiché.',
       },
       label: {
         type: 'string',

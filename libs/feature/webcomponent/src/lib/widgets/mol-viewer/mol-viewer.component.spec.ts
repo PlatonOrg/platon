@@ -20,13 +20,30 @@ class BaseStubComponent {
   @Output() stateChange = new EventEmitter<unknown>()
 }
 
+type FakeAtom = { x: number; y: number; z: number; elem?: string }
+
+/** The model 3Dmol returns from `addModel`: it selects and removes atoms of `FakeViewer.atoms`. */
+class FakeModel {
+  readonly selectedAtoms = jest.fn((selection: { elem?: string }) =>
+    FakeViewer.atoms.filter((atom) => !selection.elem || atom.elem === selection.elem)
+  )
+  readonly removeAtoms = jest.fn((removed: FakeAtom[]) => {
+    FakeViewer.atoms = FakeViewer.atoms.filter((atom) => !removed.includes(atom))
+  })
+}
+
 /** jsdom has no WebGL: the viewer of 3Dmol is replaced by this one, which notes what it is asked to show. */
 class FakeViewer {
   static instances: FakeViewer[] = []
   /** Atoms of the model as 3Dmol would read them. */
-  static atoms: { x: number; y: number; z: number; elem?: string }[] = []
+  static atoms: FakeAtom[] = []
+  readonly models: FakeModel[] = []
   readonly clear = jest.fn()
-  readonly addModel = jest.fn()
+  readonly addModel = jest.fn((..._args: unknown[]) => {
+    const model = new FakeModel()
+    this.models.push(model)
+    return model
+  })
   readonly setStyle = jest.fn()
   readonly zoomTo = jest.fn()
   readonly zoom = jest.fn()
@@ -42,7 +59,7 @@ class FakeViewer {
   /** The molecule of the last model, read back by OpenChemLib. */
   lastMolecule() {
     const [data, format] = this.addModel.mock.lastCall ?? []
-    return format === 'mol' ? OCL.Molecule.fromMolfile(data) : undefined
+    return format === 'mol' ? OCL.Molecule.fromMolfile(data as string) : undefined
   }
 }
 
@@ -135,10 +152,39 @@ describe('MolViewerComponent', () => {
     expect(molecule?.getAllAtoms()).toBe(9)
   })
 
-  it('shows a PDB block as it is given', async () => {
+  it('shows a PDB block as it is given, hydrogens included, which 3Dmol drops by default', async () => {
     await setup({ value: PDB_WATER, format: 'pdb' })
     expect(loadChemistry).not.toHaveBeenCalled()
-    expect(viewer().addModel).toHaveBeenCalledWith(PDB_WATER, 'pdb')
+    expect(viewer().addModel).toHaveBeenCalledWith(PDB_WATER, 'pdb', { keepH: true })
+    expect(viewer().models[0].removeAtoms).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['smiles', 'O'],
+    ['mol', FLAT_ETHANOL],
+    ['pdb', PDB_WATER],
+    ['xyz', '3\nwater\nO 0 0 0\nH 0.76 0.59 0\nH -0.76 0.59 0\n'],
+  ] as const)('hides the hydrogens of a %s value when asked, and frames the rest', async (format, value) => {
+    FakeViewer.atoms = [
+      { x: 0, y: 0, z: 0, elem: 'C' },
+      { x: 4, y: 0, z: 0, elem: 'H' },
+    ]
+    await setup({ value, format, style: 'stick', showHydrogens: false })
+    expect(viewer().addModel).toHaveBeenCalledWith(expect.any(String), expect.any(String), { keepH: true })
+    expect(FakeViewer.atoms).toEqual([{ x: 0, y: 0, z: 0, elem: 'C' }])
+    // the lone carbon left is framed on the smallest radius, not on the hydrogen 4 angstroms away
+    expect(viewer().zoom).toHaveBeenCalledWith(1 / 1.1)
+    expect(status()).toBeUndefined()
+  })
+
+  it('keeps the hydrogens of a molecule made of hydrogens alone, even when they are hidden', async () => {
+    FakeViewer.atoms = [
+      { x: 0, y: 0, z: 0, elem: 'H' },
+      { x: 0.74, y: 0, z: 0, elem: 'H' },
+    ]
+    await setup({ value: '[H][H]', showHydrogens: false })
+    expect(viewer().models[0].removeAtoms).not.toHaveBeenCalled()
+    expect(status()).toBeUndefined()
   })
 
   it('draws with the chosen style on a transparent background, which lets the theme show', async () => {
@@ -262,7 +308,7 @@ describe('MolViewerComponent', () => {
     await stable()
 
     expect(viewer().addModel).toHaveBeenCalledTimes(1)
-    expect(viewer().addModel).toHaveBeenLastCalledWith(PDB_WATER, 'pdb')
+    expect(viewer().addModel).toHaveBeenLastCalledWith(PDB_WATER, 'pdb', { keepH: true })
   })
 
   it('spins only when asked to, and never for a user who prefers less motion', async () => {
