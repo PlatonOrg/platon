@@ -20,7 +20,17 @@ import { load3Dmol } from './mol-viewer.loader'
 /** Seed of the conformer generator: the same molecule always gets the same geometry. */
 const CONFORMER_SEED = 42
 
+/** A library or a data file that could not be downloaded. */
 const LOAD_ERROR = "La vue 3D n'a pas pu se charger. Vérifiez la connexion, puis rechargez la page."
+
+/** A browser that cannot draw in 3D: WebGL turned off, or no graphics acceleration. */
+const WEBGL_ERROR =
+  "Votre navigateur ne peut pas afficher la vue 3D. Activez l'accélération graphique (WebGL) dans ses réglages, ou essayez un autre navigateur."
+
+const GEOMETRY_ERROR = "La géométrie 3D de cette molécule n'a pas pu être calculée."
+
+/** Any other failure: nothing the person can fix, so no advice. */
+const DISPLAY_ERROR = "La molécule n'a pas pu être affichée."
 
 /** A model ready for 3Dmol, or `undefined` for an empty molecule. */
 type Model = { data: string; format: string } | undefined
@@ -96,6 +106,28 @@ function frame(viewer: GLViewer, atoms: AtomSpec[], drawnRadius: (atom: AtomSpec
   viewer.zoom((framed / (reach * FRAME_MARGIN)) * narrowing)
 }
 
+/**
+ * Whether the browser can open the WebGL context 3Dmol draws with. Asked only after a failure of the view, to tell
+ * a browser that cannot draw in 3D from another error. 3Dmol draws through an OffscreenCanvas, which it opens only
+ * in WebGL 2, and falls back to WebGL 1 on a page canvas where OffscreenCanvas is missing. The probe releases its
+ * context at once: a browser keeps only a few, and drops the oldest past them, which could be the one of the views.
+ */
+function supportsWebGL(): boolean {
+  try {
+    let context: WebGLRenderingContext | WebGL2RenderingContext | null
+    if (typeof OffscreenCanvas === 'function') {
+      context = new OffscreenCanvas(1, 1).getContext('webgl2')
+    } else {
+      const canvas = document.createElement('canvas')
+      context = canvas.getContext('webgl2') ?? canvas.getContext('webgl')
+    }
+    context?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!context
+  } catch {
+    return false
+  }
+}
+
 function prefersReducedMotion(): boolean {
   return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
@@ -154,9 +186,12 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
 
     this.loading = true
     this.cdr.markForCheck()
+    // only a failure of the view itself may come from WebGL; one before it is about the molecule
+    let viewing = false
     try {
       const [dmol, model] = await Promise.all([library(load3Dmol()), this.model(value)])
       if (this.destroyed || drawing !== this.drawing) return
+      viewing = true
       this.radii = dmol.GLModel.vdwRadii
       // the component destroys the view itself: 3Dmol would also destroy it when its container is detached,
       // even for a moment while Angular moves the element
@@ -169,7 +204,16 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
       this.show(model)
     } catch (error) {
       if (this.destroyed || drawing !== this.drawing) return
-      this.show(undefined, error instanceof ViewError ? error.message : LOAD_ERROR)
+      const message =
+        error instanceof ViewError ? error.message : viewing && !supportsWebGL() ? WEBGL_ERROR : DISPLAY_ERROR
+      try {
+        this.show(undefined, message)
+      } catch {
+        // a view without a WebGL context fails again as it is emptied: the message is shown all the same
+        this.loading = false
+        this.error = message
+        this.cdr.markForCheck()
+      }
     }
   }
 
@@ -189,8 +233,13 @@ export class MolViewerComponent implements OnInit, OnDestroy, WebComponentHooks<
     if (molecule.is3D()) return { data: value, format: 'mol' }
 
     await library(loadOpenChemLibResources(ocl))
-    const conformer = new ocl.ConformerGenerator(CONFORMER_SEED).getOneConformerAsMolecule(molecule)
-    if (!conformer) throw new ViewError("La géométrie 3D de cette molécule n'a pas pu être calculée.")
+    let conformer
+    try {
+      conformer = new ocl.ConformerGenerator(CONFORMER_SEED).getOneConformerAsMolecule(molecule)
+    } catch {
+      conformer = null
+    }
+    if (!conformer) throw new ViewError(GEOMETRY_ERROR)
     return { data: conformer.toMolfile(), format: 'mol' }
   }
 

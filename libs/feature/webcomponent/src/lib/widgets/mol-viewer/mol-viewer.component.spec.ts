@@ -32,6 +32,11 @@ class FakeModel {
   })
 }
 
+/** A WebGL context as the probe of the component sees it: it only releases itself. */
+function webGLContext(loseContext = jest.fn()) {
+  return { getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext } : null) }
+}
+
 /** jsdom has no WebGL: the viewer of 3Dmol is replaced by this one, which notes what it is asked to show. */
 class FakeViewer {
   static instances: FakeViewer[] = []
@@ -284,6 +289,108 @@ describe('MolViewerComponent', () => {
     })
     await setup({ value: 'O' })
     expect(status()).toBe("La vue 3D n'a pas pu se charger. Vérifiez la connexion, puis rechargez la page.")
+  })
+
+  describe('in a browser that cannot draw in 3D', () => {
+    const WEBGL_ERROR =
+      "Votre navigateur ne peut pas afficher la vue 3D. Activez l'accélération graphique (WebGL) dans ses réglages, ou essayez un autre navigateur."
+    let getContext: jest.SpyInstance
+
+    beforeEach(() => {
+      getContext = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    })
+
+    afterEach(() => getContext.mockRestore())
+
+    it('says so when 3Dmol cannot create its view', async () => {
+      createViewer.mockImplementationOnce(() => {
+        throw 'error creating viewer: Error creating WebGL context.'
+      })
+      await setup({ value: 'O' })
+      expect(getContext).toHaveBeenCalledWith('webgl')
+      expect(status()).toBe(WEBGL_ERROR)
+    })
+
+    it('says so when the view fails as it draws, even if it fails again as it is emptied', async () => {
+      createViewer.mockImplementationOnce((element, config) => {
+        const viewer = new FakeViewer(element, config)
+        viewer.render.mockImplementation(() => {
+          throw new TypeError("Cannot read properties of null (reading 'clearColor')")
+        })
+        return viewer
+      })
+      await setup({ value: PDB_WATER, format: 'pdb' })
+      expect(status()).toBe(WEBGL_ERROR)
+    })
+
+    it('says so when only WebGL 1 is available, which 3Dmol cannot draw with', async () => {
+      getContext.mockImplementation((kind: string) => (kind === 'webgl' ? webGLContext() : null))
+      const offscreen = jest.fn(() => ({ getContext: () => null }))
+      Object.assign(globalThis, { OffscreenCanvas: offscreen })
+      try {
+        createViewer.mockImplementationOnce(() => {
+          throw 'error creating viewer: Error creating WebGL context.'
+        })
+        await setup({ value: 'O' })
+      } finally {
+        delete (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas
+      }
+      expect(offscreen).toHaveBeenCalled()
+      expect(status()).toBe(WEBGL_ERROR)
+    })
+
+    it('blames the molecule, not the browser, for a failure before the view draws', async () => {
+      loadChemistry.mockResolvedValue({
+        ...OCL,
+        ConformerGenerator: class {
+          getOneConformerAsMolecule() {
+            return {
+              toMolfile: () => {
+                throw new Error('unexpected')
+              },
+            }
+          }
+        },
+      } as unknown as typeof OCL)
+      await setup({ value: 'CCO' })
+      expect(getContext).not.toHaveBeenCalled()
+      expect(status()).toBe("La molécule n'a pas pu être affichée.")
+    })
+  })
+
+  it('explains another failure of the view without asking to check the connection', async () => {
+    const loseContext = jest.fn()
+    const getContext = jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(webGLContext(loseContext) as unknown as RenderingContext)
+    try {
+      createViewer.mockImplementationOnce((element, config) => {
+        const viewer = new FakeViewer(element, config)
+        viewer.setStyle.mockImplementation(() => {
+          throw new Error('unexpected')
+        })
+        return viewer
+      })
+      await setup({ value: PDB_WATER, format: 'pdb' })
+    } finally {
+      getContext.mockRestore()
+    }
+    expect(status()).toBe("La molécule n'a pas pu être affichée.")
+    // the probe releases its context at once: a browser keeps only a few, and drops the oldest past them
+    expect(loseContext).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains a molecule whose geometry the generator cannot compute', async () => {
+    loadChemistry.mockResolvedValue({
+      ...OCL,
+      ConformerGenerator: class {
+        getOneConformerAsMolecule(): never {
+          throw new Error('unexpected')
+        }
+      },
+    } as unknown as typeof OCL)
+    await setup({ value: 'CCO' })
+    expect(status()).toBe("La géométrie 3D de cette molécule n'a pas pu être calculée.")
   })
 
   it('reuses its viewer when the state changes', async () => {
