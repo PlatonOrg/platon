@@ -21,7 +21,6 @@ import { ActivityMemberService } from '../activity-member/activity-member.servic
 import { CourseMemberService } from '../course-member/course-member.service'
 import { CourseNotificationService } from '../course-notification/course-notification.service'
 import { ActivityDatesService } from './activity-dates.service'
-import { ActivityMemberEntity } from '../activity-member/activity-member.entity'
 
 describe('ActivityService : activités et sections cachées (intégration)', () => {
   let testDb: TestDatabase
@@ -47,7 +46,6 @@ describe('ActivityService : activités et sections cachées (intégration)', () 
       CourseGroupMemberEntity,
       CourseSectionEntity,
       ActivityEntity,
-      ActivityMemberEntity,
       ActivityGroupEntity,
       ActivityMemberView,
     ])

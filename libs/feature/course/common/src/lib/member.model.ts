@@ -1,5 +1,4 @@
 import { OrderingDirections, User, UserGroup, UserOrderings, UserRoles } from '@platon/core/common'
-import { UserDTO } from '@platon/core/server'
 
 export enum CourseMemberRoles {
   student = 'student',
@@ -58,15 +57,6 @@ export interface CourseMemberFilters {
   readonly direction?: OrderingDirections | keyof typeof OrderingDirections
 }
 
-export interface ActivityMember {
-  readonly id: string
-  readonly createdAt: Date
-  readonly updatedAt: Date
-  readonly activityId: string
-  readonly user?: UserDTO
-  readonly member: CourseMember
-}
-
 export interface ActivityMemberView {
   readonly id: string
   readonly activityId: string
@@ -78,9 +68,4 @@ export interface ActivityMemberView {
   readonly lastName: string
   readonly email: string
   readonly role: CourseMemberRoles
-}
-
-export interface CreateActivityMember {
-  readonly userId?: string
-  readonly memberId?: string
 }

@@ -7,7 +7,6 @@ import {
   ActivityCorrectorView,
   ActivityEntity,
   ActivityGroupEntity,
-  ActivityMemberEntity,
   CourseEntity,
   CourseGroupEntity,
   CourseGroupMemberEntity,
@@ -138,7 +137,6 @@ describe('HomeService (integration)', () => {
       CourseGroupEntity,
       CourseGroupMemberEntity,
       ActivityEntity,
-      ActivityMemberEntity,
       ActivityGroupEntity,
       ActivityCorrectorEntity,
       ActivityCorrectorView,
@@ -235,7 +233,7 @@ describe('HomeService (integration)', () => {
   describe('playableActivities', () => {
     it('lists the activities open to the person in the courses they study, with their dates and progress', async () => {
       const w = await world()
-      const { ines, bob, theo, ap1, ap2 } = w
+      const { ines, theo, ap1, ap2 } = w
 
       const toAll = await activity(ap1, theo, {
         title: 'TP 1',
@@ -251,14 +249,10 @@ describe('HomeService (integration)', () => {
         exercises: [{ state: 'SUCCEEDED' }, { state: 'STARTED' }, { state: 'NOT_STARTED' }, { state: 'FAILED' }],
       })
 
-      const namedHer = await activity(ap1, theo, {
-        title: 'Réservé à Inès',
+      const unlimited = await activity(ap1, theo, {
+        title: 'Sans limite',
         settings: { duration: -1, actions: { retry: 0 } },
       })
-      await save(ActivityMemberEntity, { activityId: namedHer.id, memberId: w.inesMember.id, userId: ines.id })
-
-      const namedBob = await activity(ap1, theo, { title: 'Réservé à Bob' })
-      await save(ActivityMemberEntity, { activityId: namedBob.id, memberId: w.bobMember.id, userId: bob.id })
 
       const herGroup = await activity(ap1, theo, { title: 'Groupe TD A' })
       await save(ActivityGroupEntity, { activityId: herGroup.id, groupId: w.inesGroup.id })
@@ -357,7 +351,7 @@ describe('HomeService (integration)', () => {
       expect(new Set(byId.keys())).toEqual(
         new Set([
           toAll.id,
-          namedHer.id,
+          unlimited.id,
           herGroup.id,
           herPeriod.id,
           others.id,
@@ -389,7 +383,7 @@ describe('HomeService (integration)', () => {
         started: true,
         terminated: false,
       })
-      expect(byId.get(namedHer.id)).toMatchObject({
+      expect(byId.get(unlimited.id)).toMatchObject({
         duration: undefined,
         attempts: undefined,
         started: false,
@@ -506,14 +500,8 @@ describe('HomeService (integration)', () => {
       await copy(toAll, tina, { exercises: [{ grade: 100 }] })
       await copy(toAll, theo, { exercises: [{ grade: 100 }] })
 
-      const namedHer = await activity(ap1, theo, { title: 'Réservé à Inès' })
-      await save(ActivityMemberEntity, { activityId: namedHer.id, memberId: w.inesMember.id, userId: ines.id })
-
       const herGroup = await activity(ap1, tina, { title: 'Groupe TD A' })
       await save(ActivityGroupEntity, { activityId: herGroup.id, groupId: w.inesGroup.id })
-
-      const namedGroup = await activity(ap1, theo, { title: 'Groupe TD nommé' })
-      await save(ActivityMemberEntity, { activityId: namedGroup.id, memberId: w.tdRow.id })
 
       const restricted = await activity(ap1, theo, {
         title: 'Par périodes',
@@ -534,7 +522,7 @@ describe('HomeService (integration)', () => {
       const taught = await service.taughtActivities(theo.id)
       const byId = new Map(taught.map((a) => [a.id, a]))
 
-      expect(new Set(byId.keys())).toEqual(new Set([toAll.id, namedHer.id, herGroup.id, namedGroup.id, restricted.id]))
+      expect(new Set(byId.keys())).toEqual(new Set([toAll.id, herGroup.id, restricted.id]))
       expect(byId.get(toAll.id)).toMatchObject({
         courseName: 'AP1',
         title: 'TP 1',
@@ -545,7 +533,6 @@ describe('HomeService (integration)', () => {
         startedCount: 2,
         averageGrade: 53.75,
       })
-      expect(byId.get(namedGroup.id)).toMatchObject({ studentCount: 1 })
       expect(byId.get(restricted.id)).toMatchObject({
         restricted: true,
         studentCount: 2,
@@ -554,7 +541,6 @@ describe('HomeService (integration)', () => {
       })
       expect(byId.get(restricted.id)).not.toHaveProperty('restrictions')
       expect(byId.get(restricted.id)).not.toHaveProperty('audience')
-      expect(byId.get(namedHer.id)).toMatchObject({ studentCount: 1, startedCount: 0, averageGrade: undefined })
       expect(byId.get(herGroup.id)).toMatchObject({ studentCount: 1 })
     })
 

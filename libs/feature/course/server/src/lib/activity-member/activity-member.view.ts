@@ -2,13 +2,8 @@ import { ActivityMemberView as ActivityMemberViewModel, CourseMemberRoles } from
 import { ViewColumn, ViewEntity } from 'typeorm'
 
 /**
- * ActivityMemberView represents a database view combines activity users
- * and course users. This view is built using two Common Table Expressions (CTEs)
- * - activity_users: Selects users who are specifically linked to an activity
- * - fallback_course_users: Selects users who are linked to a course, used as a fallback
- *
- * The view combines the results of both CTEs using a UNION ALL statement, prioritizing
- * the activity users and falling back to the course users if there are no activity users.
+ * One row per activity and person who is a member, in person, of its course, whatever their role:
+ * who the course page may list the activity to. Group rows of the course are left out.
  */
 @ViewEntity({
   name: 'ActivityMemberView',

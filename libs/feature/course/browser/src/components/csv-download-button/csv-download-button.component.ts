@@ -9,7 +9,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon'
 import { NzMenuModule } from 'ng-zorro-antd/menu'
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox'
 
-import { Activity, ActivityMemberView } from '@platon/feature/course/common'
+import { Activity } from '@platon/feature/course/common'
 import { ResultService } from '@platon/feature/result/browser'
 import { UserResults } from '@platon/feature/result/common'
 import { CourseService } from '../../api/course.service'
@@ -32,7 +32,6 @@ export class CsvDownloadButtonComponent implements OnInit {
   @Input() name!: string
 
   groups: { id: string; name: string; groupId: string; courseId: string; checked: boolean }[] = []
-  activityMembers: ActivityMemberView[] = []
   hasToCheckGroups = false
 
   async ngOnInit(): Promise<void> {
@@ -43,40 +42,21 @@ export class CsvDownloadButtonComponent implements OnInit {
       this.hasToCheckGroups = true
     }
 
+    // An activity with groups is open to them only; otherwise to the whole course, groups or not.
+    let openToOthers = true
     if (this.activities.length === 1) {
-      this.activityMembers = (
-        await firstValueFrom(this.courseService.searchActivityMembers(this.activities[0]))
-      ).resources
-
       const activityGroups = (await firstValueFrom(this.courseService.searchActivityGroups(this.activities[0].id)))
         .resources
-
-      let hasToDisplayAllGroups = true
       if (activityGroups.length > 0) {
-        hasToDisplayAllGroups = false
+        openToOthers = false
         groups = groups.filter((group) => activityGroups.some((activityGroup) => activityGroup.groupId === group.id))
-      }
-
-      if (this.activityMembers.length > 0 && hasToDisplayAllGroups) {
-        groups = []
-      }
-
-      if (this.activityMembers.length > 0) {
-        groups.push({
-          id: 'all',
-          name: 'Autres étudiants',
-          groupId: '',
-          courseId: '',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        })
       }
     }
 
-    if (groups.length === nbCourseGroups) {
+    if (openToOthers) {
       groups.push({
         id: 'all',
-        name: 'Autres Étudiants',
+        name: 'Autres étudiants',
         groupId: '',
         courseId: '',
         createdAt: new Date(),

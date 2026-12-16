@@ -1,7 +1,6 @@
 export * from './lib/activity-corrector/activity-corrector.entity'
 export * from './lib/activity-corrector/activity-corrector.service'
 export * from './lib/activity-corrector/activity-corrector.view'
-export * from './lib/activity-member/activity-member.entity'
 export * from './lib/activity-member/activity-member.service'
 export * from './lib/activity-member/activity-member.view'
 export * from './lib/activity/activity.entity'
