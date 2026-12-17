@@ -264,6 +264,16 @@ describe('MoleculeEditorComponent', () => {
       expect(editor().molecule.toIsomericSmiles()).toBe('CCO')
     })
 
+    it('clears the message once the learner types back the SMILES shown', async () => {
+      await setup()
+      editor().draw('CCO')
+      await stable()
+      await typeSmiles('C1CC')
+      await typeSmiles('CCO')
+      expect(text('.message')).toBe('')
+      expect(field().getAttribute('aria-describedby')).toBeNull()
+    })
+
     it('clears the message once the learner draws again', async () => {
       await setup()
       await typeSmiles('C1CC')

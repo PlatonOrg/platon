@@ -103,7 +103,13 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
 
   /** The SMILES field: a valid SMILES replaces the drawing, an invalid one is explained and changes nothing. */
   protected async onText(text: string): Promise<void> {
-    if (!this.ocl || !this.editor || this.state.disabled || text.trim() === this.smilesText) return
+    if (!this.ocl || !this.editor || this.state.disabled) return
+    if (text.trim() === this.smilesText) {
+      // back to the molecule shown: the error about another text no longer applies
+      this.message = ''
+      this.cdr.markForCheck()
+      return
+    }
     let molecule: Molecule | undefined
     try {
       molecule = parseMolecule(this.ocl, text)
