@@ -43,5 +43,6 @@ cost of its weight.
 ## Grading on the server
 
 The component sends `idcode` (canonical, compared without any library), `smiles`, `formula` and the MOLfile
-in `value`. RDKit, once in the sandbox image (`PlatonOrg/sandbox-image`), lets a grader read the MOLfile,
-look for substructures and score by similarity.
+in `value`. `isFilled` is false for an empty drawing and for the molecule given by the exercise (same
+`idcode`), so that a grader refuses an answer the learner has not started. RDKit, once in the sandbox image
+(`PlatonOrg/sandbox-image`), lets a grader read the MOLfile, look for substructures and score by similarity.

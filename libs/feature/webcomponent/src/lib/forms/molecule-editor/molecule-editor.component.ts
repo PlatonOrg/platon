@@ -71,6 +71,8 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
   private destroyed = false
   /** The `value` shown by the editor: another value, given by the exercise, is loaded into it. */
   private shownValue?: string
+  /** The idcode of the molecule given by the exercise: an answer with the same one is not filled. */
+  private startIdcode = ''
 
   async ngAfterViewInit(): Promise<void> {
     // caught before the editor of OpenChemLib, whose own undo only goes back one step
@@ -185,9 +187,12 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
     const description = describeMolecule(molecule)
     const start = this.state.start
     if (first && start !== undefined && start !== value) {
-      this.history.reset(describeMolecule(this.read(start)).molfile)
+      const given = describeMolecule(this.read(start))
+      this.startIdcode = given.idcode
+      this.history.reset(given.molfile)
       this.history.record(description.molfile)
     } else {
+      this.startIdcode = description.idcode
       this.history.reset(description.molfile)
       this.state.start = value
     }
@@ -263,7 +268,8 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
 
   /**
    * Writes the molecule of the learner in the state at once: the player reads it as soon as they submit.
-   * `record` adds it to the history, unless it comes from the history.
+   * `record` adds it to the history, unless it comes from the history. The molecule given by the exercise, left
+   * as is or given back, is not an answer: it leaves the answer not filled.
    */
   private async answer(molecule: Molecule, record = true): Promise<void> {
     const description = describeMolecule(molecule)
@@ -275,7 +281,7 @@ export class MoleculeEditorComponent implements AfterViewInit, OnDestroy, WebCom
       this.state.smiles = description.smiles
       this.state.idcode = description.idcode
       this.state.formula = description.formula
-      this.state.isFilled = description.atoms > 0
+      this.state.isFilled = description.atoms > 0 && description.idcode !== this.startIdcode
     })
   }
 

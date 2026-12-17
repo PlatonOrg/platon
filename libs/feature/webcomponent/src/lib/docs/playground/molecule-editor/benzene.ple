@@ -38,17 +38,13 @@ form ==
 ==
 
 grader == #!lang=py
-BENZENE = "gFp@DiTt@@@"
-
-if not molecule.get("idcode"):
+# isFilled est faux pour un dessin vide et pour le benzène de départ, intact ou rendu par la croix
+if not molecule.get("isFilled"):
     grade = -2
-    feedback = {"type": "warning", "content": "Le dessin est vide : complétez le cycle benzénique."}
+    feedback = {"type": "warning", "content": "Complétez le cycle benzénique : ajoutez-lui " + groupe + "."}
 elif molecule.get("idcode") == idcode:
     grade = 100
     feedback = {"type": "success", "content": "Bravo, c'est bien " + nom + "."}
-elif molecule.get("idcode") == BENZENE:
-    grade = -2
-    feedback = {"type": "warning", "content": "Le cycle n'a pas changé : ajoutez " + groupe + "."}
 else:
     grade = 0
     feedback = {

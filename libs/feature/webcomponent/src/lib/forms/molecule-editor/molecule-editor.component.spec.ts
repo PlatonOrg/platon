@@ -419,6 +419,23 @@ describe('MoleculeEditorComponent', () => {
       expect(shown()).toBe('C')
     })
 
+    it('is not filled by the molecule of the exercise, given back by the cross or drawn again', async () => {
+      await setup({ value: 'c1ccccc1' })
+      await draw('Oc1ccccc1')
+      expect(state().isFilled).toBe(true)
+
+      await clearAll()
+      expect(state()).toMatchObject({ smiles: 'c1ccccc1', idcode: 'gFp@DiTt@@@', isFilled: false })
+      await draw('C1=CC=CC=C1')
+      expect(state().isFilled).toBe(false)
+    })
+
+    it('is not filled by the molecule of the exercise given back after the page shows the answer', async () => {
+      await setup({ value: OCL.Molecule.fromSmiles('Oc1ccccc1').toMolfile(), start: 'c1ccccc1' })
+      await clearAll()
+      expect(state()).toMatchObject({ smiles: 'c1ccccc1', isFilled: false })
+    })
+
     it('writes the molecule of the exercise in the state, next to the answer', async () => {
       await setup({ value: 'c1ccccc1' })
       await draw('Oc1ccccc1')

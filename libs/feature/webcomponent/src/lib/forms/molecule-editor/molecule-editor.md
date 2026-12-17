@@ -11,7 +11,7 @@ Le composant MoleculeEditor permet à l'élève de dessiner une molécule : atom
 | `idcode`  | l'idcode d'OpenChemLib, un identifiant canonique : deux dessins d'une même molécule ont le même | `eMHAIh@`           |
 | `formula` | la formule brute, avec la charge écrite comme dans `wc-chemistry-input`                         | `C2H6O`, `C2H3O2^-` |
 
-Un dessin vide laisse ces propriétés vides et `isFilled` à `false`.
+Un dessin vide laisse ces propriétés vides. `isFilled` vaut `false` pour un dessin vide et pour la molécule de départ donnée par l'exercice (même idcode), qu'elle soit restée intacte, rendue par la croix ou dessinée de nouveau : un grader peut tester `isFilled` pour refuser une réponse qui n'a pas commencé.
 
 ### Correction
 
