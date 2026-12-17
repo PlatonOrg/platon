@@ -1,15 +1,15 @@
 /**
  * The successive drawings of the learner, to undo and redo without limit: the editor of OpenChemLib only
  * undoes its last action. Each entry is a MOLfile, with the coordinates of the drawing, or `''` for an empty
- * drawing.
+ * drawing. Nothing is dropped: a MOLfile weighs a few kilobytes and the history lives as long as the
+ * component, which the player creates again after each submission.
  */
 export class MoleculeHistory {
   private entries: string[]
   private index = 0
   private origin: string
 
-  /** @param limit the most entries kept, the oldest going first: `restart` still returns to the starting molecule. */
-  constructor(start = '', private readonly limit = 200) {
+  constructor(start = '') {
     this.origin = start
     this.entries = [start]
   }
@@ -44,10 +44,6 @@ export class MoleculeHistory {
     this.entries.splice(this.index + 1)
     this.entries.push(entry)
     this.index++
-    if (this.entries.length > this.limit) {
-      this.entries.shift()
-      this.index--
-    }
   }
 
   /** The drawing before the current one, now current, or `undefined` at the start of the history. */

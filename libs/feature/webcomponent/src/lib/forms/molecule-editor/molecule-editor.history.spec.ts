@@ -55,13 +55,12 @@ describe('MoleculeHistory', () => {
     expect(history.restart()).toBe('given')
   })
 
-  it('drops the oldest drawings past its limit and still restarts from the start', () => {
-    const history = new MoleculeHistory('start', 3)
-    history.record('a')
-    history.record('b')
-    history.record('c')
+  it('undoes every drawing back to the start, however many there are', () => {
+    const history = new MoleculeHistory('start')
+    for (let i = 1; i <= 1000; i++) history.record(`drawing ${i}`)
 
-    expect([history.undo(), history.undo(), history.undo()]).toEqual(['b', 'a', undefined])
-    expect(history.restart()).toBe('start')
+    for (let i = 999; i >= 1; i--) expect(history.undo()).toBe(`drawing ${i}`)
+    expect(history.undo()).toBe('start')
+    expect(history.canUndo).toBe(false)
   })
 })
