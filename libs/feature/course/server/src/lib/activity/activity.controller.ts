@@ -1,13 +1,6 @@
 import { Body, Controller, Delete, Get, Patch, Post, Put, Query, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
-import {
-  ItemResponse,
-  ListResponse,
-  NoContentResponse,
-  NotFoundResponse,
-  UserRoles,
-  isTeacherRole,
-} from '@platon/core/common'
+import { ItemResponse, ListResponse, NoContentResponse, NotFoundResponse, UserRoles } from '@platon/core/common'
 import { IRequest, Mapper, Roles, UUIDParam } from '@platon/core/server'
 import { ActivityReloadPreview } from '@platon/feature/course/common'
 import { CoursePermissionsService } from '../permissions/permissions.service'
@@ -39,7 +32,7 @@ export class ActivityController {
   ): Promise<ListResponse<ActivityDTO>> {
     const [items, total] = await this.activityService.search(courseId, filters)
     const resources = Mapper.mapAll(items, ActivityDTO)
-    this.hideCodeFromNonTeachers(resources, req)
+    this.hideCodeFromNonWriters(resources)
     return new ListResponse({
       total,
       resources,
@@ -52,6 +45,7 @@ export class ActivityController {
     @Req() req: IRequest,
     @UUIDParam('courseId') courseId: string
   ): Promise<ItemResponse<number[]>> {
+    await this.permissionsService.ensureCourseWritePermission(courseId, req)
     const colors = await this.activityService.getCourseColors(courseId)
     return new ItemResponse({
       resource: colors,
@@ -64,19 +58,20 @@ export class ActivityController {
     @UUIDParam('courseId') courseId: string,
     @UUIDParam('activityId') activityId: string
   ): Promise<ItemResponse<ActivityDTO>> {
-    const optional = await this.activityService.findByCourseId(courseId, activityId)
+    const optional = await this.activityService.findByCourseId(courseId, activityId, req.user)
     const activity = optional.orElseThrow(() => new NotFoundResponse(`CourseActivity not found: ${activityId}`))
 
     await this.permissionsService.ensureActivityReadPermission(activity, req)
     const resource = Mapper.map(activity, ActivityDTO)
-    this.hideCodeFromNonTeachers([resource], req)
+    this.hideCodeFromNonWriters([resource])
     return new ItemResponse({ resource })
   }
 
-  // ensureActivityReadPermission autorise aussi les étudiants membres : le code de déblocage doit rester caché pour eux.
-  private hideCodeFromNonTeachers(resources: ActivityDTO[], req: IRequest): void {
-    if (isTeacherRole(req.user.role)) return
-    resources.forEach((resource) => delete (resource as { code?: string }).code)
+  /** The unlock code is shown only to who may change the activity, as computed by the service. */
+  private hideCodeFromNonWriters(resources: ActivityDTO[]): void {
+    resources
+      .filter((resource) => !resource.permissions?.update)
+      .forEach((resource) => delete (resource as { code?: string }).code)
   }
 
   @Roles(UserRoles.teacher, UserRoles.admin)
@@ -141,12 +136,8 @@ export class ActivityController {
     @UUIDParam('activityId') activityId: string,
     @Body() input: UpdateCourseActivityDTO
   ): Promise<ItemResponse<ActivityDTO>> {
-    const activity = await this.activityService.update(
-      courseId,
-      activityId,
-      { ...(await this.activityService.fromInput(input)) },
-      (activity) => this.permissionsService.ensureActivityWritePermission(activity, req)
-    )
+    await this.permissionsService.ensureActivityWritePermission(activityId, req)
+    const activity = await this.activityService.update(courseId, activityId, input)
     return new ItemResponse({
       resource: Mapper.map(activity, ActivityDTO),
     })

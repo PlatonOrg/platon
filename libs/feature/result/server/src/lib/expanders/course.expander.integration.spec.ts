@@ -7,8 +7,8 @@ import {
   ActivityCorrectorEntity,
   ActivityEntity,
   ActivityGroupEntity,
-  ActivityMemberEntity,
   ActivityMemberView,
+  ActivityService,
   CourseDTO,
   CourseEntity,
   CourseGroupEntity,
@@ -48,7 +48,6 @@ describe('CourseExpander.statistic (integration)', () => {
       CourseGroupEntity,
       CourseGroupMemberEntity,
       ActivityEntity,
-      ActivityMemberEntity,
       ActivityMemberView,
       ActivityGroupEntity,
       ActivityCorrectorEntity,
@@ -65,11 +64,24 @@ describe('CourseExpander.statistic (integration)', () => {
       dataSource.getRepository(CourseMemberView),
       dataSource.getRepository(CourseMemberEntity)
     )
-    expander = new CourseExpander(
+    // Only the parts of ActivityService that list the activities of a course are real.
+    const activities = new ActivityService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
       members,
+      {} as never,
       dataSource.getRepository(ActivityEntity),
-      dataSource.getRepository(SessionEntity)
+      {} as never,
+      dataSource.getRepository(ActivityGroupEntity),
+      dataSource.getRepository(CourseGroupMemberEntity),
+      {} as never,
+      {} as never
     )
+    expander = new CourseExpander(members, activities, dataSource.getRepository(SessionEntity))
   }, 60_000)
 
   afterAll(async () => {
@@ -77,8 +89,9 @@ describe('CourseExpander.statistic (integration)', () => {
   })
 
   /**
-   * Théo created the three activities of AP1 and teaches it with Tina. Inès and Bob study it, and the
-   * catch-up session is for Bob alone. The administrator does not belong to it.
+   * Théo created the activities of AP1 and teaches it with Tina. Inès and Bob study it: the catch-up
+   * session is for Bob alone, the draft is hidden, and so is the section of the archive. The
+   * administrator does not belong to it.
    */
   const world = async () => {
     const user = (username: string, role = UserRoles.student) => save(UserEntity, { username, role })
@@ -91,24 +104,48 @@ describe('CourseExpander.statistic (integration)', () => {
     ]
     const ap1 = await save(CourseEntity, { name: 'AP1', ownerId: theo.id })
     const section = await save(CourseSectionEntity, { name: 'Section', order: 0, courseId: ap1.id })
+    const archive = await save(CourseSectionEntity, { name: 'Archive', order: 1, courseId: ap1.id, hidden: true })
     const member = (userId: string, role = CourseMemberRoles.student) =>
       save(CourseMemberEntity, { courseId: ap1.id, userId, role })
     await member(theo.id, CourseMemberRoles.teacher)
     await member(tina.id, CourseMemberRoles.teacher)
     await member(ines.id)
     const bobRow = await member(bob.id)
-    const activity = (title: string, isChallenge = false) =>
+    const activity = (title: string, isChallenge = false, values: Partial<ActivityEntity> = {}) =>
       save(ActivityEntity, {
         courseId: ap1.id,
         sectionId: section.id,
         creatorId: theo.id,
         isChallenge,
         source: { resource: 'none', version: 'latest', variables: { title } } as never,
+        ...values,
       })
     await activity('TP 1')
     await activity('Quiz', true)
-    const catchUp = await activity('Rattrapage')
-    await save(ActivityMemberEntity, { activityId: catchUp.id, memberId: bobRow.id, userId: bob.id })
+    await activity('Draft', false, { hidden: true })
+    await activity('Old quiz', true, { sectionId: archive.id })
+    const catchUp = await save(ActivityEntity, {
+      courseId: ap1.id,
+      sectionId: section.id,
+      creatorId: theo.id,
+      source: {
+        resource: 'none',
+        version: 'latest',
+        variables: { title: 'Rattrapage' },
+      } as never,
+      restrictions: [
+        {
+          restriction: [
+            {
+              type: 'Members',
+              config: {
+                members: [bobRow.id],
+              },
+            },
+          ],
+        },
+      ],
+    })
     return { ap1, tina, ines, bob, admin }
   }
 
@@ -118,7 +155,7 @@ describe('CourseExpander.statistic (integration)', () => {
       request: { user } as IRequest,
     } as ExpandContext<IRequest, CourseDTO>)
 
-  it('counts every activity and challenge of a course for whoever manages it, and those open to a student', async () => {
+  it('counts every activity and challenge of a course for whoever manages it, and what the list shows a student', async () => {
     const { ap1, tina, ines, bob, admin } = await world()
 
     const counts = async (user: UserEntity) => {
@@ -126,9 +163,10 @@ describe('CourseExpander.statistic (integration)', () => {
       return [activityCount, challengeCount]
     }
 
-    expect(await counts(admin)).toEqual([3, 1])
-    expect(await counts(tina)).toEqual([3, 1])
+    expect(await counts(admin)).toEqual([5, 2])
+    expect(await counts(tina)).toEqual([5, 2])
     expect(await counts(bob)).toEqual([3, 1])
-    expect(await counts(ines)).toEqual([2, 1])
+    // The catch-up session is listed to Inès too, closed for her: the count follows the list.
+    expect(await counts(ines)).toEqual([3, 1])
   })
 })

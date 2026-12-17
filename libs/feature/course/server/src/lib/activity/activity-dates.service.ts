@@ -1,16 +1,30 @@
-import { Injectable, Inject } from '@nestjs/common'
-import { Activity, activityDatesFor, RestrictionConfig, RestrictionSubject } from '@platon/feature/course/common'
-import { ActivityEntity } from './activity.entity'
-import { CourseMemberService } from '../course-member/course-member.service'
+import { Inject, Injectable } from '@nestjs/common'
 import { IRequest } from '@platon/core/server'
+import {
+  Activity,
+  activityDatesFor,
+  calculateActivityOpenState,
+  RestrictionConfig,
+  RestrictionSubject,
+} from '@platon/feature/course/common'
 import { CLS_REQ } from 'nestjs-cls'
+import { CourseMemberService } from '../course-member/course-member.service'
+import { ActivityEntity } from './activity.entity'
 
-/** The dates an activity takes for a person no period concerns: invalid, so that it reads closed. */
-const noAccess = () => ({ start: new Date('Invalid Date'), end: new Date('Invalid Date') })
+/**
+ * The dates of an activity whose periods leave the person out: invalid dates, which
+ * `calculateActivityOpenState` reads as closed and which serialize as `null`.
+ */
+const NO_ACCESS = { openAt: new Date(Number.NaN), closeAt: new Date(Number.NaN) }
 
-/** Nobody: the subject of a request without a user, or of an activity without periods. */
-const NO_SUBJECT: RestrictionSubject = { userId: '', memberIds: new Set(), groupIds: new Set() }
+/** The subject of a request without a user, or of an activity without periods: named by none. */
+const NO_SUBJECT: RestrictionSubject = {
+  userId: '',
+  memberIds: new Set(),
+  groupIds: new Set(),
+}
 
+/** The dates of activities for the person of the request, chosen by `activityDatesFor`. */
 @Injectable()
 export class ActivityDatesService {
   constructor(
@@ -20,44 +34,60 @@ export class ActivityDatesService {
   ) {}
 
   /**
-   * Met à jour les dates d'ouverture et de fermeture des activités en fonction des restrictions
+   * Whether the activity is open now for the person of the request: its own dates when its
+   * restrictions are ignored or absent, else the dates of the period that concerns them.
    */
-  async updateActivitiesDates(
-    activities: ActivityEntity[]
-  ): Promise<{ start: Date | undefined; end: Date | undefined }> {
-    const globalDateRange: { start: Date | undefined; end: Date | undefined } = {
-      start: undefined,
-      end: undefined,
-    }
-
-    const subjects = new Map<string, Promise<RestrictionSubject>>()
-    const subjectOf = (activity: ActivityEntity) => {
-      const userId = this.request?.user?.id
-      if (!userId || !Array.isArray(activity.restrictions) || !activity.restrictions.length) {
-        return Promise.resolve(NO_SUBJECT)
-      }
-      if (!subjects.has(activity.courseId)) {
-        subjects.set(activity.courseId, this.courseMemberService.restrictionSubject(activity.courseId, userId))
-      }
-      return subjects.get(activity.courseId) as Promise<RestrictionSubject>
-    }
-
-    for (const activity of activities) {
-      if (!activity.ignoreRestrictions) {
-        const dates = activityDatesFor(activity, await subjectOf(activity))
-        const dateRange = dates ? { start: dates.openAt, end: dates.closeAt } : noAccess()
-        activity.openAt = dateRange.start
-        activity.closeAt = dateRange.end
-        globalDateRange.start = dateRange.start
-        globalDateRange.end = dateRange.end
-      }
-    }
-
-    return globalDateRange
+  async isActivityOpenForUser(activity: ActivityEntity): Promise<boolean> {
+    const dates = activityDatesFor(activity, await this.subjectOf(activity))
+    return !!dates && calculateActivityOpenState(dates) === 'opened'
   }
 
   /**
-   * Rouvre ou ferme toutes les restrictions d'une activité
+   * Sets on each activity the dates of the person of the request, without saving them. An activity
+   * whose restrictions are ignored keeps its own dates; one whose periods leave the person out gets
+   * `NO_ACCESS`.
+   */
+  async updateActivitiesDates(activities: ActivityEntity[]): Promise<void> {
+    // One membership read per course, shared by the activities of that course.
+    const subjects = new Map<string, Promise<RestrictionSubject>>()
+
+    for (const activity of activities) {
+      if (activity.ignoreRestrictions) {
+        continue
+      }
+
+      const dates = activityDatesFor(activity, await this.subjectOf(activity, subjects)) ?? NO_ACCESS
+      activity.openAt = dates.openAt
+      activity.closeAt = dates.closeAt
+    }
+  }
+
+  /** What the restrictions of the activity need to know of the person of the request. */
+  private subjectOf(
+    activity: ActivityEntity,
+    cache = new Map<string, Promise<RestrictionSubject>>()
+  ): Promise<RestrictionSubject> {
+    const userId = this.request?.user?.id
+    if (
+      !userId ||
+      activity.ignoreRestrictions ||
+      !Array.isArray(activity.restrictions) ||
+      !activity.restrictions.length
+    ) {
+      return Promise.resolve(NO_SUBJECT)
+    }
+
+    let subject = cache.get(activity.courseId)
+    if (!subject) {
+      subject = this.courseMemberService.restrictionSubject(activity.courseId, userId)
+      cache.set(activity.courseId, subject)
+    }
+    return subject
+  }
+
+  /**
+   * Reopens every date range of the activity (no end), or closes them now. A start still to come is
+   * cleared when closing, so the range stays valid.
    */
   async reopenOrCloseAllRestrictions(activity: Activity, isOpen: boolean): Promise<void> {
     if (!activity.restrictions?.length) {
@@ -73,7 +103,8 @@ export class ActivityDatesService {
             config.end = undefined
           } else {
             config.end = new Date()
-            if (config.start && new Date(config.start).getTime() > new Date(config.end).getTime()) {
+
+            if (config.start && new Date(config.start).getTime() > config.end.getTime()) {
               config.start = undefined
             }
           }
@@ -81,10 +112,10 @@ export class ActivityDatesService {
       })
     })
 
-    // Si on rouvre et qu'il n'y a aucune période accessible, ajouter une période "Others"
+    // Reopened without an Others period, the activity would stay closed to everyone not named.
     if (isOpen) {
       const hasAccessiblePeriod = activity.restrictions.some((restrictionList) =>
-        restrictionList.restriction.some((r) => r.type === 'Others')
+        restrictionList.restriction.some((restriction) => restriction.type === 'Others')
       )
 
       if (!hasAccessiblePeriod) {
@@ -93,9 +124,7 @@ export class ActivityDatesService {
     }
   }
 
-  /**
-   * Ajoute une période "Others" par défaut pour donner accès à tous
-   */
+  /** Adds an Others period without dates, which opens the activity to everyone not named. */
   private addDefaultOthersPeriod(activity: Activity): void {
     if (activity?.restrictions) {
       activity.restrictions.push({

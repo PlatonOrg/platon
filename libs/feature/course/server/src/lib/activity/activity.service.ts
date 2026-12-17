@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomInt } from 'crypto'
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { ForbiddenResponse, NotFoundResponse, User, UserRoles } from '@platon/core/common'
+import { ForbiddenResponse, NotFoundResponse, User } from '@platon/core/common'
 import { DatabaseService, EventService, IRequest, buildSelectQuery } from '@platon/core/server'
 import { ActivitySettings, ActivityVariables, PLSourceFile, normalizeExerciseGroups } from '@platon/feature/compiler'
 import {
@@ -18,11 +17,13 @@ import { ResourceEntity, ResourceFileService, ResourceService } from '@platon/fe
 import { isUUID } from 'class-validator'
 import { CLS_REQ } from 'nestjs-cls'
 import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm'
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity'
 import { Optional } from 'typescript-optional'
 import { ActivityMemberService } from '../activity-member/activity-member.service'
 import { ActivityMemberView } from '../activity-member/activity-member.view'
 import { CourseNotificationService } from '../course-notification/course-notification.service'
 import { ActivityEntity } from './activity.entity'
+import { HIDDEN_ACTIVITY } from './activity.sql'
 import {
   ON_CLOSE_ACTIVITY_EVENT,
   ON_RELOAD_ACTIVITY_EVENT,
@@ -41,6 +42,19 @@ import { diffActivityExercises, planActivityReload } from './activity-reload'
 import { changedExerciseVariables, exerciseReloadRisks } from './exercise-merge'
 
 type ActivityGuard = (activity: ActivityEntity) => void | Promise<void>
+
+/** The columns of an activity the service writes after its creation (`color_hue` is nullable). */
+type ActivityColumns = Partial<
+  Pick<
+    ActivityEntity,
+    'openAt' | 'closeAt' | 'hidden' | 'ignoreRestrictions' | 'code' | 'graded' | 'restrictions' | 'source'
+  >
+> & { colorHue?: number | null }
+
+/** `fields` without the ones left undefined: a body that leaves a field out does not change it. */
+function definedFields<T extends object>(fields: T): Partial<T> {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>
+}
 
 const ACCESS_CODE_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const ACCESS_CODE_LENGTH = 6
@@ -71,19 +85,66 @@ export class ActivityService {
     private readonly repository: Repository<ActivityEntity>,
     @InjectRepository(ResourceEntity)
     private readonly resourceRepository: Repository<ResourceEntity>,
+    @InjectRepository(ActivityGroupEntity)
+    private readonly activityGroupRepository: Repository<ActivityGroupEntity>,
     @InjectRepository(CourseGroupMemberEntity)
     private readonly courseGroupMemberRepository: Repository<CourseGroupMemberEntity>,
     private readonly activityGroupService: ActivityGroupService,
     private readonly resourceService: ResourceService
   ) {}
 
+  private async canSeeHidden(courseId: string, user?: User): Promise<boolean> {
+    return !!user && (await this.courseMemberService.hasWritePermission(courseId, user))
+  }
+
+  /**
+   * Who may change an activity: its creator, whatever their role in the course, and who may change
+   * its course. `courseRights` shares the course part between the activities of one list.
+   */
+  async hasWritePermission(
+    activity: Pick<ActivityEntity, 'courseId' | 'creatorId'>,
+    user?: User,
+    courseRights = new Map<string, Promise<boolean>>()
+  ): Promise<boolean> {
+    if (!user) return false
+    if (activity.creatorId === user.id) return true
+
+    let right = courseRights.get(activity.courseId)
+    if (!right) {
+      right = this.courseMemberService.hasWritePermission(activity.courseId, user)
+      courseRights.set(activity.courseId, right)
+    }
+    return right
+  }
+
+  /** Whether the activity or its section is hidden; false for an unknown id. */
+  async isHidden(activityId: string): Promise<boolean> {
+    const count = await this.repository
+      .createQueryBuilder('activity')
+      .leftJoin('activity.section', 'section')
+      .where('activity.id = :id', { id: activityId })
+      .andWhere(HIDDEN_ACTIVITY)
+      .getCount()
+    return count > 0
+  }
+
+  /** Keeps the activities that are not hidden, nor their section, and those the user created. */
+  private applyVisibility(qb: SelectQueryBuilder<ActivityEntity>, userId: string): void {
+    qb.leftJoin('activity.section', 'section').andWhere(
+      `(NOT ${HIDDEN_ACTIVITY} OR activity.creator_id = :creatorId)`,
+      {
+        creatorId: userId,
+      }
+    )
+  }
+
   async search(courseId: string, filters?: ActivityFilters): Promise<[ActivityEntity[], number]> {
-    let showhidden = false
-    if (this.request.user) {
-      showhidden = await this.courseMemberService.hasWritePermission(courseId, this.request.user)
+    const user = this.request.user
+    if (!user) {
+      throw new ForbiddenResponse('Authentication required')
     }
 
-    const qb = this.createQueryBuilder(courseId)
+    const qb = await this.listQuery(courseId, user)
 
     if (filters?.sectionId) {
       qb.andWhere(`section_id = :sectionId`, { sectionId: filters.sectionId })
@@ -91,9 +152,6 @@ export class ActivityService {
 
     if (filters?.challenge != null) {
       qb.andWhere(`is_challenge = :isChallenge`, { isChallenge: !!filters.challenge })
-    }
-    if (!showhidden) {
-      qb.andWhere('hidden = false')
     }
 
     qb.orderBy('activity.createdAt')
@@ -106,6 +164,27 @@ export class ActivityService {
     return [entities, count]
   }
 
+  /**
+   * The activities `search` lists to `user` in a course, without their dates or virtual columns:
+   * what the statistics of the course count.
+   */
+  async listedTo(courseId: string, user: User): Promise<Pick<ActivityEntity, 'id' | 'isChallenge'>[]> {
+    const qb = await this.listQuery(courseId, user)
+    return qb.select(['activity.id', 'activity.isChallenge']).getMany()
+  }
+
+  /**
+   * The activities of a course listed to `user`: all of them for who may change the course; for
+   * anyone else, those they are a member of, out of the hidden ones and hidden sections, unless they
+   * created them.
+   */
+  private async listQuery(courseId: string, user: User): Promise<SelectQueryBuilder<ActivityEntity>> {
+    const canSeeHidden = await this.canSeeHidden(courseId, user)
+    const qb = this.createQueryBuilder(courseId, user, canSeeHidden)
+    if (!canSeeHidden) this.applyVisibility(qb, user.id)
+    return qb
+  }
+
   async findByIdForUser(id: string, user: User): Promise<ActivityEntity> {
     const qb = buildSelectQuery(this.repository.createQueryBuilder('activity'), (qb) =>
       qb.where('activity.id = :id', { id })
@@ -116,21 +195,25 @@ export class ActivityService {
       throw new NotFoundResponse(`Activity ${id} not found.`)
     }
 
-    const isCreator = user.id === activity.creatorId
-    const isPrivateMember = await this.activityMemberService.isPrivateMember(id, user.id)
-    const isInGroup = await this.activityGroupService.isUserInActivityGroup(id, user.id)
-    const isMember =
-      (await this.activityMemberService.isMember(id, user.id)) &&
-      (await this.activityGroupService.numberOfGroups(id)) === 0
-    if (!isCreator && !isPrivateMember && !isInGroup && !isMember) {
-      throw new ForbiddenResponse(`You are not a member of this activity`)
+    if (!(await this.hasWritePermission(activity, user))) {
+      if (await this.isHidden(id)) throw new NotFoundResponse(`Activity ${id} not found.`)
+      const [isInGroup, isMember, numGroups] = await Promise.all([
+        this.activityGroupService.isUserInActivityGroup(id, user.id),
+        this.activityMemberService.isMember(id, user.id),
+        this.activityGroupService.numberOfGroups(id),
+      ])
+      if (!(isInGroup || (isMember && numGroups === 0))) {
+        throw new ForbiddenResponse(`You are not a member of this activity`)
+      }
     }
+
     await this.updateActivitiesDates([activity])
     await this.addVirtualColumns(activity)
 
     return activity
   }
 
+  /** @internal Unsafe: checks neither visibility nor write permission. */
   async findByActivityId(activityId: string): Promise<Optional<ActivityEntity>> {
     const qb = this.repository.createQueryBuilder('activity')
     qb.andWhere(`activity.id = :id`, { id: activityId })
@@ -143,6 +226,7 @@ export class ActivityService {
     return Optional.ofNullable(activity)
   }
 
+  /** @internal Unsafe: checks neither visibility nor write permission. */
   async findActivitiesByCourseId(courseId: string): Promise<Optional<ActivityEntity[]>> {
     //without using createQueryBuilder because we need to use the member view and it's not implemented on discord yet.
     const activities = await this.repository.find({
@@ -156,18 +240,27 @@ export class ActivityService {
     return Optional.of(activities)
   }
 
-  async findByCourseId(courseId: string, activityId: string): Promise<Optional<ActivityEntity>> {
-    const qb = this.createQueryBuilder(courseId)
-    qb.andWhere(`activity.id = :id`, { id: activityId })
-
-    const activity = await qb.getOne()
-    if (activity) {
-      await this.updateActivitiesDates([activity])
-
-      await this.addVirtualColumns(activity)
+  async findByCourseId(courseId: string, activityId: string, user?: User): Promise<Optional<ActivityEntity>> {
+    if (!user) {
+      throw new ForbiddenResponse('Authentication required')
     }
 
-    return Optional.ofNullable(activity)
+    const canSeeHidden = await this.canSeeHidden(courseId, user)
+    const qb = this.createQueryBuilder(courseId, user, canSeeHidden)
+    qb.andWhere(`activity.id = :id`, { id: activityId })
+
+    if (!canSeeHidden) this.applyVisibility(qb, user.id)
+
+    const activity = await qb.getOne()
+    if (!activity) {
+      return Optional.empty()
+    }
+
+    await this.updateActivitiesDates([activity])
+
+    await this.addVirtualColumns(activity)
+
+    return Optional.of(activity)
   }
 
   async create(activity: Partial<ActivityEntity>): Promise<ActivityEntity> {
@@ -180,6 +273,10 @@ export class ActivityService {
   }
 
   async createActivities(activities: Partial<ActivityEntity>[]): Promise<ActivityEntity[]> {
+    if (activities.length === 0) {
+      return []
+    }
+
     const maxOrder =
       (await this.repository.maximum('order', {
         courseId: activities[0].courseId,
@@ -208,19 +305,38 @@ export class ActivityService {
     })
   }
 
+  /**
+   * Changes the fields of `UpdateActivity` that `input` holds, and nothing else: the validation pipe
+   * keeps the fields its DTO does not declare, such as another course's `sectionId`.
+   */
   async update(
     courseId: string,
     activityId: string,
-    changes: Partial<ActivityEntity>,
+    input: UpdateActivity,
     guard?: ActivityGuard
   ): Promise<ActivityEntity> {
-    const activity = await this.repository.findOne({
-      where: {
-        courseId,
-        id: activityId,
-      },
-    })
+    const { openAt, closeAt, colorHue, hidden, ignoreRestrictions, code, graded, activitySettings } = input
+    return this.write(
+      courseId,
+      activityId,
+      { openAt, closeAt, colorHue, hidden, ignoreRestrictions, code, graded },
+      activitySettings,
+      guard
+    )
+  }
 
+  /**
+   * Writes the defined `columns` of an activity of the course, and `activitySettings` into its
+   * source. Nothing is written when there is nothing to change.
+   */
+  private async write(
+    courseId: string,
+    activityId: string,
+    columns: ActivityColumns,
+    activitySettings: ActivitySettings | undefined,
+    guard?: ActivityGuard
+  ): Promise<ActivityEntity> {
+    const activity = await this.repository.findOne({ where: { courseId, id: activityId } })
     if (!activity) {
       throw new NotFoundResponse(`CourseActivity not found: ${activityId}`)
     }
@@ -229,30 +345,19 @@ export class ActivityService {
       await guard(activity)
     }
 
-    if (changes.activitySettings !== undefined) {
-      if (!activity.source.variables) {
-        activity.source.variables = {} as ActivityVariables
-      }
-      activity.source.variables.settings = changes.activitySettings
+    const changes = definedFields(columns)
+    if (activitySettings !== undefined) {
+      activity.source.variables = { ...activity.source.variables, settings: activitySettings }
+      changes.source = activity.source
     }
 
-    Object.assign(activity, {
-      ...changes,
+    if (Object.keys(changes).length > 0) {
+      await this.repository.update({ id: activityId, courseId }, changes as QueryDeepPartialEntity<ActivityEntity>)
+      Object.assign(activity, changes)
+    }
 
-      // REMOVE ALL VIRTUAL COLUMNS HERE
-      title: undefined,
-      state: undefined,
-      timeSpent: undefined,
-      resourceId: undefined,
-      exerciseCount: undefined,
-      progression: undefined,
-      permissions: undefined,
-      activitySettings: undefined,
-    } as Partial<ActivityEntity>)
-
-    const result = await this.repository.save(activity)
-    await this.addVirtualColumns(result)
-    return result
+    await this.addVirtualColumns(activity)
+    return activity
   }
 
   async updateRestrictions(
@@ -261,7 +366,7 @@ export class ActivityService {
     restrictions: RestrictionList[],
     guard?: ActivityGuard
   ): Promise<ActivityEntity> {
-    return this.update(courseId, activityId, { restrictions }, guard)
+    return this.write(courseId, activityId, { restrictions }, undefined, guard)
   }
 
   async reload(
@@ -384,10 +489,6 @@ export class ActivityService {
   }
 
   async close(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityEntity> {
-    this.notificationService.notifyActivityBeingClosed(activityId).catch((error) => {
-      this.logger.error('Failed to send notification', error)
-    })
-
     const activity = await this.repository.findOne({ where: { courseId, id: activityId } })
     if (!activity) {
       throw new NotFoundResponse(`CourseActivity not found: ${activityId}`)
@@ -395,9 +496,14 @@ export class ActivityService {
     if (guard) {
       await guard(activity)
     }
+
+    this.notificationService.notifyActivityBeingClosed(activityId).catch((error) => {
+      this.logger.error('Failed to send notification', error)
+    })
+
     await this.activityDatesService.reopenOrCloseAllRestrictions(activity, false)
     this.eventService.emit<OnCloseActivityEventPayload>(ON_CLOSE_ACTIVITY_EVENT, { activityId })
-    return this.update(courseId, activityId, { closeAt: new Date(), restrictions: activity.restrictions }, guard)
+    return this.write(courseId, activityId, { closeAt: new Date(), restrictions: activity.restrictions }, undefined)
   }
 
   async reopen(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityEntity> {
@@ -410,7 +516,7 @@ export class ActivityService {
     }
     await this.activityDatesService.reopenOrCloseAllRestrictions(activity, true)
     this.eventService.emit<OnReopenActivityEventPayload>(ON_REOPEN_ACTIVITY_EVENT, { activityId })
-    return this.update(courseId, activityId, { closeAt: null, restrictions: activity.restrictions })
+    return this.write(courseId, activityId, { closeAt: null, restrictions: activity.restrictions }, undefined)
   }
 
   async regenerateCode(courseId: string, activityId: string, guard?: ActivityGuard): Promise<ActivityEntity> {
@@ -421,7 +527,7 @@ export class ActivityService {
     if (guard) {
       await guard(activity)
     }
-    return this.update(courseId, activityId, { code: generateAccessCode() }, guard)
+    return this.write(courseId, activityId, { code: generateAccessCode() }, undefined)
   }
 
   async delete(courseId: string, activityId: string, guard?: ActivityGuard) {
@@ -455,51 +561,58 @@ export class ActivityService {
     await consumer(activity)
   }
 
-  async fromInput(input: CreateActivity | UpdateActivity): Promise<ActivityEntity> {
+  /**
+   * The activity `input` creates: its source compiled from the resource it names, and the fields of
+   * `CreateActivity` a client may set. The route sets the course and the creator.
+   */
+  async fromInput(input: CreateActivity): Promise<ActivityEntity> {
     const activity = new ActivityEntity()
 
+    const { resourceId, resourceVersion, sectionId, openAt, closeAt, isChallenge } = input
+
     try {
-      if ('resourceId' in input) {
+      if (typeof resourceId === 'string' && resourceId.length > 0) {
         const { source } = await this.fileService.compile({
-          resourceId: input.resourceId,
-          version: input.resourceVersion,
+          resourceId,
+          version: resourceVersion,
         })
         activity.source = source as PLSourceFile<ActivityVariables>
-        delete (input as any).resourceId
-        delete (input as any).resourceVersion
       }
     } catch (error) {
-      if ('resourceId' in input) {
-        const activityFailure = await this.findByActivityId(input.resourceId)
-        activityFailure.ifPresent((activity) => {
-          throw new NotFoundResponse(`Resource not found: ${activity.title} version ${input.resourceVersion}`)
+      if (typeof resourceId === 'string' && resourceId.length > 0) {
+        const activityFailure = await this.findByActivityId(resourceId)
+        activityFailure.ifPresent((existingActivity) => {
+          throw new NotFoundResponse(
+            `Resource not found: ${existingActivity.title} version ${String(resourceVersion ?? '')}`
+          )
         })
 
-        const resource = await this.resourceService.findByIdOrCode(input.resourceId)
-        resource.ifPresent((resource) => {
-          throw new NotFoundResponse(`Erreur lord du chargement de l'activité: ${resource.name}`)
+        const resource = await this.resourceService.findByIdOrCode(resourceId)
+        resource.ifPresent((existingResource) => {
+          throw new NotFoundResponse(`Cannot load the activity from resource: ${existingResource.name}`)
         })
       }
       throw error
     }
 
-    Object.assign(activity, input)
+    Object.assign(activity, definedFields({ sectionId, openAt, closeAt, isChallenge }))
     return activity
   }
 
-  private createQueryBuilder(courseId: string) {
-    // TODO select only the fields we need here
-    if (this.request.user.role === 'admin') {
-      return this.repository.createQueryBuilder('activity').where(`activity.course_id = :courseId`, { courseId })
-    }
-    const qb = buildSelectQuery(
-      this.repository.createQueryBuilder('activity'),
-      (qb) => this.withMemberJoin(qb, this.request.user),
-      (qb) => qb.where(`activity.course_id = :courseId`, { courseId }),
-      (qb) => this.withMemberClause(qb, this.request.user)
-    )
+  private createQueryBuilder(courseId: string, user: User, canSeeAllActivities: boolean) {
+    // Access follows the role in the course, never the platform role.
+    const baseQuery = this.repository.createQueryBuilder('activity')
 
-    return qb
+    if (canSeeAllActivities) {
+      return baseQuery.where(`activity.course_id = :courseId`, { courseId })
+    }
+
+    return buildSelectQuery(
+      baseQuery,
+      (qb) => this.withMemberJoin(qb, user),
+      (qb) => qb.where(`activity.course_id = :courseId`, { courseId }),
+      (qb) => this.withMemberClause(qb, user)
+    )
   }
 
   private async addVirtualColumns(...activities: ActivityEntity[]): Promise<void> {
@@ -517,32 +630,35 @@ export class ActivityService {
         })
       : []
 
-    await Promise.all(
-      activities.map(async (activity) => {
-        const title = activity.source.variables.title as string
-        const exerciseGroups = normalizeExerciseGroups(activity.source.variables.exerciseGroups)
-        const hasWritePermission = await this.courseMemberService.hasWritePermission(
-          activity.courseId,
-          this.request.user
-        )
-        Object.assign(activity, {
-          state: calculateActivityOpenState(activity),
-          title: title?.trim() || resources.find((r) => r.id === activity.source.resource)?.name,
-          resourceId: activity.source.resource,
-          exerciseCount: Object.keys(exerciseGroups).reduce(
-            (acc, group) => acc + exerciseGroups[group].exercises.length,
-            0
-          ),
-          permissions: {
-            answer: true,
-            update: hasWritePermission,
-            viewStats: hasWritePermission,
-            viewResource: hasWritePermission,
-          },
-          activitySettings: activity.source.variables.settings as ActivitySettings,
-        } as Partial<ActivityEntity>)
-      })
+    const user = this.request.user
+    const courseRights = new Map<string, Promise<boolean>>()
+    const writePermissions = await Promise.all(
+      activities.map((activity) => this.hasWritePermission(activity, user, courseRights))
     )
+
+    activities.forEach((activity, index) => {
+      const title = activity.source.variables.title as string
+      const exerciseGroups = normalizeExerciseGroups(activity.source.variables.exerciseGroups)
+
+      const hasWritePermission = writePermissions[index]
+
+      Object.assign(activity, {
+        state: calculateActivityOpenState(activity),
+        title: title?.trim() || resources.find((resource) => resource.id === activity.source.resource)?.name,
+        resourceId: activity.source.resource,
+        exerciseCount: Object.keys(exerciseGroups).reduce(
+          (acc, group) => acc + exerciseGroups[group].exercises.length,
+          0
+        ),
+        permissions: {
+          answer: true,
+          update: hasWritePermission,
+          viewStats: hasWritePermission,
+          viewResource: hasWritePermission,
+        },
+        activitySettings: activity.source.variables.settings as ActivitySettings,
+      } as Partial<ActivityEntity>)
+    })
 
     await this.databaseService.resolveVirtualColumns(ActivityEntity, activities, this.request.user)
   }
@@ -554,17 +670,25 @@ export class ActivityService {
     })
   }
 
+  /** Return all the group of the activity*/
+  private createActivityGroupSubQuery(): SelectQueryBuilder<ActivityGroupEntity> {
+    return this.activityGroupRepository
+      .createQueryBuilder('activityGroup')
+      .select('activityGroup.id')
+      .where('activityGroup.activity_id = activity.id')
+  }
+
   private withMemberClause(qb: SelectQueryBuilder<ActivityEntity>, user: User | string) {
     const userId = typeof user === 'string' ? user : user.id
-    const userGroupsSubQuery = this.createUserGroupSubQuery()
+    const userGroupsSubQuery = this.createUserGroupSubQuery() // users in groups
+    const activityGroupsSubQuery = this.createActivityGroupSubQuery() // groups for the activity (a  group can have 0 users)
     return qb.andWhere(
       new Brackets((qb) => {
         qb.where('activity.creator_id = :userId', { userId })
-          .orWhere('member.member_id IS NOT NULL')
           .orWhere(':userId IN (' + userGroupsSubQuery.getQuery() + ')', {
             userId,
           })
-          .orWhere('member.id IS NOT NULL AND NOT EXISTS (' + userGroupsSubQuery.getQuery() + ')')
+          .orWhere('member.id IS NOT NULL AND NOT EXISTS (' + activityGroupsSubQuery.getQuery() + ')')
       })
     )
   }
@@ -579,13 +703,8 @@ export class ActivityService {
       .andWhere('activityGroup.activity_id = activity.id')
   }
 
-  /**
-   * Met à jour les dates d'ouverture et de fermeture des activités en fonction des restrictions
-   * @param activities Liste des activités à mettre à jour
-   */
-  async updateActivitiesDates(
-    activities: ActivityEntity[]
-  ): Promise<{ start: Date | undefined; end: Date | undefined }> {
+  /** Sets on each activity the dates of the person of the request, from its restrictions. */
+  async updateActivitiesDates(activities: ActivityEntity[]): Promise<void> {
     return this.activityDatesService.updateActivitiesDates(activities)
   }
 

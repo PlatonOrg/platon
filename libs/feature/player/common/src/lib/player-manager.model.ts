@@ -205,9 +205,7 @@ export abstract class PlayerManager {
 
   async evaluate(input: EvalExerciseInput, user?: User): Promise<ExercisePlayer | [ExercisePlayer, PlayerNavigation]> {
     const session = withSessionAccessGuard(await this.findExerciseSessionById(input.sessionId), user)
-    if (this.isExpired(session)) {
-      throw new ForbiddenResponse(`This session is expired.`)
-    }
+    this.ensureSessionOpen(session)
 
     const grades = await this.findGrades(session.id)
 
@@ -221,9 +219,7 @@ export abstract class PlayerManager {
     user?: User
   ): Promise<ExercisePlayer | [ExercisePlayer, PlayerNavigation]> {
     const session = withSessionAccessGuard(await this.findExerciseSessionById(input.sessionId), user)
-    if (this.isExpired(session)) {
-      throw new ForbiddenResponse(`This session is expired.`)
-    }
+    this.ensureSessionOpen(session)
 
     const answers = input.answers || {}
 
@@ -507,6 +503,22 @@ export abstract class PlayerManager {
       variables: exerciseSession.variables,
     })
     return withExercisePlayer(exerciseSession)
+  }
+
+  /**
+   * Refuses to play a session whose activity is not open for its player: before its opening, out of
+   * every period that concerns them (invalid dates), or past its duration or its close date, extra
+   * time included. The dates are those of the player, set on the activity when the session is loaded.
+   */
+  protected ensureSessionOpen(session: Session): void {
+    const openAt = session.activity?.openAt
+    // An invalid date compares as false: a player out of every period never reaches the opening.
+    if (openAt && !(new Date(openAt).getTime() <= Date.now())) {
+      throw new ForbiddenResponse('This activity is not open.')
+    }
+    if (this.isExpired(session)) {
+      throw new ForbiddenResponse('This session is expired.')
+    }
   }
 
   private isExpired(session: Session): boolean {

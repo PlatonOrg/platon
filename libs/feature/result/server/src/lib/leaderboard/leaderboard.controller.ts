@@ -1,8 +1,8 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
-import { ForbiddenResponse, ListResponse, isTeacherRole } from '@platon/core/common'
+import { ListResponse } from '@platon/core/common'
 import { IRequest, Mapper, toNumber, UUIDParam } from '@platon/core/server'
-import { ActivityMemberService, CourseMemberService, ActivityGroupService } from '@platon/feature/course/server'
+import { CoursePermissionsService } from '@platon/feature/course/server'
 import { ActivityLeaderboardEntryDTO, CourseLeaderboardEntryDTO } from './leaderboard.dto'
 import { LeaderboardService } from './leaderboard.service'
 
@@ -12,9 +12,7 @@ import { LeaderboardService } from './leaderboard.service'
 export class LeaderboardController {
   constructor(
     private readonly service: LeaderboardService,
-    private readonly courseMemberService: CourseMemberService,
-    private readonly activityMemberService: ActivityMemberService,
-    private readonly activityGroupService: ActivityGroupService
+    private readonly permissionsService: CoursePermissionsService
   ) {}
 
   @Get('courses/:id')
@@ -23,11 +21,7 @@ export class LeaderboardController {
     @UUIDParam('id') id: string,
     @Query('limit', { transform: (value: string) => toNumber(value) }) limit?: number
   ): Promise<ListResponse<CourseLeaderboardEntryDTO>> {
-    const isMember = await this.courseMemberService.isMember(id, req.user.id)
-    if (!isMember) {
-      throw new ForbiddenResponse('You are not a member of this course')
-    }
-
+    await this.permissionsService.ensureCourseReadPermission(id, req)
     const entries = await this.service.ofCourse(id, limit)
 
     return new ListResponse({
@@ -43,17 +37,9 @@ export class LeaderboardController {
     @Query('limit', { transform: (value: string) => toNumber(value) })
     limit?: number
   ): Promise<ListResponse<ActivityLeaderboardEntryDTO>> {
-    const isTeacher = isTeacherRole(req.user.role)
-    const isPrivateMember = await this.activityMemberService.isPrivateMember(id, req.user.id)
-    const isInGroup = await this.activityGroupService.isUserInActivityGroup(id, req.user.id)
-    const isMember =
-      (await this.activityMemberService.isMember(id, req.user.id)) &&
-      (await this.activityGroupService.numberOfGroups(id)) === 0
-    if (!isTeacher && !isPrivateMember && !isInGroup && !isMember) {
-      throw new ForbiddenResponse('You are not a member of this activity c')
-    }
-
+    await this.permissionsService.ensureActivityReadPermission(id, req)
     const entries = await this.service.ofActivity(id, limit)
+
     return new ListResponse({
       resources: Mapper.mapAll(entries, ActivityLeaderboardEntryDTO),
       total: entries.length,

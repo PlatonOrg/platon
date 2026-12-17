@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing'
-import { NotFoundResponse, UserRoles } from '@platon/core/common'
+import { ForbiddenResponse, NotFoundResponse, UserRoles } from '@platon/core/common'
 import { IRequest } from '@platon/core/server'
 import { Optional } from 'typescript-optional'
 import { CoursePermissionsService } from '../permissions/permissions.service'
@@ -31,10 +31,16 @@ describe('ActivityController', () => {
   let permissionsService: jest.Mocked<
     Pick<
       CoursePermissionsService,
-      'ensureActivityReadPermission' | 'ensureCourseWritePermission' | 'ensureActivityWritePermission'
+      | 'ensureActivityReadPermission'
+      | 'ensureCourseWritePermission'
+      | 'ensureActivityWritePermission'
+      | 'hasCourseWritePermission'
     >
   >
   const req = { user: { id: 'teacher-1', role: UserRoles.teacher } } as IRequest
+  /** An activity as the service gives it, with the rights of the user computed on it. */
+  const withRights = (activity: Partial<ActivityEntity>, update: boolean): ActivityEntity =>
+    ({ ...activity, permissions: { answer: true, update, viewStats: update, viewResource: update } } as ActivityEntity)
   const studentReq = { user: { id: 'student-1', role: UserRoles.student } } as IRequest
 
   beforeEach(async () => {
@@ -58,6 +64,7 @@ describe('ActivityController', () => {
       ensureActivityReadPermission: jest.fn().mockResolvedValue(undefined),
       ensureCourseWritePermission: jest.fn().mockResolvedValue(undefined),
       ensureActivityWritePermission: jest.fn().mockResolvedValue(undefined),
+      hasCourseWritePermission: jest.fn().mockResolvedValue(false),
     }
 
     const module = await Test.createTestingModule({
@@ -75,28 +82,25 @@ describe('ActivityController', () => {
     jest.clearAllMocks()
   })
 
-  it('search devrait retourner la liste mappée', async () => {
-    activityService.search.mockResolvedValue([[{ id: 'a1' } as ActivityEntity], 1])
+  describe('search', () => {
+    it('search devrait retourner la liste mappée', async () => {
+      activityService.search.mockResolvedValue([[{ id: 'a1' } as ActivityEntity], 1])
 
-    const result = await controller.search(req, 'course-1')
+      const result = await controller.search(req, 'course-1')
 
-    expect(result.total).toBe(1)
-  })
+      expect(result.total).toBe(1)
+    })
 
-  it('search devrait masquer le code de déblocage pour un étudiant', async () => {
-    activityService.search.mockResolvedValue([[{ id: 'a1', code: 'ABC123' } as ActivityEntity], 1])
+    it("search devrait masquer le code de déblocage des seules activités que l'utilisateur ne peut pas modifier", async () => {
+      activityService.search.mockResolvedValue([
+        [withRights({ id: 'a1', code: 'ABC123' }, false), withRights({ id: 'a2', code: 'DEF456' }, true)],
+        2,
+      ])
 
-    const result = await controller.search(studentReq, 'course-1')
+      const result = await controller.search(studentReq, 'course-1')
 
-    expect(result.resources[0].code).toBeUndefined()
-  })
-
-  it('search devrait conserver le code de déblocage pour un professeur', async () => {
-    activityService.search.mockResolvedValue([[{ id: 'a1', code: 'ABC123' } as ActivityEntity], 1])
-
-    const result = await controller.search(req, 'course-1')
-
-    expect(result.resources[0].code).toBe('ABC123')
+      expect(result.resources.map((resource) => resource.code)).toEqual([undefined, 'DEF456'])
+    })
   })
 
   it('getCourseColors devrait retourner les couleurs', async () => {
@@ -124,22 +128,54 @@ describe('ActivityController', () => {
       expect(result.resource.id).toBe('activity-1')
     })
 
-    it('devrait masquer le code de déblocage pour un étudiant', async () => {
-      const activity = { id: 'activity-1', code: 'ABC123' } as ActivityEntity
-      activityService.findByCourseId.mockResolvedValue(Optional.of(activity))
+    it("devrait masquer le code de déblocage à qui ne peut pas modifier l'activité", async () => {
+      activityService.findByCourseId.mockResolvedValue(
+        Optional.of(withRights({ id: 'activity-1', code: 'ABC123' }, false))
+      )
 
       const result = await controller.find(studentReq, 'course-1', 'activity-1')
 
       expect(result.resource.code).toBeUndefined()
     })
 
-    it('devrait conserver le code de déblocage pour un professeur', async () => {
-      const activity = { id: 'activity-1', code: 'ABC123' } as ActivityEntity
-      activityService.findByCourseId.mockResolvedValue(Optional.of(activity))
+    it("devrait conserver le code de déblocage pour qui peut modifier l'activité (son créateur ou un enseignant du cours)", async () => {
+      activityService.findByCourseId.mockResolvedValue(
+        Optional.of(withRights({ id: 'activity-1', code: 'ABC123' }, true))
+      )
 
       const result = await controller.find(req, 'course-1', 'activity-1')
 
       expect(result.resource.code).toBe('ABC123')
+    })
+
+    it("find devrait transmettre l'utilisateur au service", async () => {
+      activityService.findByCourseId.mockResolvedValue(Optional.of({ id: 'activity-1' } as ActivityEntity))
+
+      await controller.find(studentReq, 'course-1', 'activity-1')
+
+      expect(activityService.findByCourseId).toHaveBeenCalledWith('course-1', 'activity-1', studentReq.user)
+    })
+
+    it('find devrait renvoyer 404 sans vérifier la permission quand le service masque l’activité', async () => {
+      activityService.findByCourseId.mockResolvedValue(Optional.empty())
+
+      await expect(controller.find(studentReq, 'course-1', 'hidden-1')).rejects.toBeInstanceOf(NotFoundResponse)
+      expect(permissionsService.ensureActivityReadPermission).not.toHaveBeenCalled()
+    })
+
+    it('find devrait propager le refus de ensureActivityReadPermission', async () => {
+      activityService.findByCourseId.mockResolvedValue(Optional.of({ id: 'activity-1' } as ActivityEntity))
+      permissionsService.ensureActivityReadPermission.mockRejectedValue(new ForbiddenResponse('no'))
+
+      await expect(controller.find(studentReq, 'course-1', 'activity-1')).rejects.toBeInstanceOf(ForbiddenResponse)
+    })
+    it('find et search ne plantent pas pour un anonyme et masquent le code', async () => {
+      const anonymous = {} as IRequest
+      activityService.findByCourseId.mockResolvedValue(Optional.of({ id: 'a1', code: 'ABC123' } as ActivityEntity))
+      activityService.search.mockResolvedValue([[{ id: 'a1', code: 'ABC123' } as ActivityEntity], 1])
+
+      expect((await controller.find(anonymous, 'course-1', 'a1')).resource.code).toBeUndefined()
+      expect((await controller.search(anonymous, 'course-1')).resources[0].code).toBeUndefined()
     })
   })
 
@@ -174,17 +210,27 @@ describe('ActivityController', () => {
     expect(activityService.updateActivitesOrder).toHaveBeenCalledWith('course-1', ['a1', 'a2'])
   })
 
-  it('update devrait déléguer avec un guard de permission écriture', async () => {
+  it("update devrait vérifier une seule fois la permission d'écriture puis déléguer", async () => {
     activityService.update.mockResolvedValue({ id: 'a1' } as ActivityEntity)
 
-    await controller.update(req, 'course-1', 'activity-1', {} as never)
+    await controller.update(req, 'course-1', 'activity-1', { graded: true } as never)
 
-    expect(activityService.update).toHaveBeenCalledWith(
-      'course-1',
-      'activity-1',
-      expect.anything(),
-      expect.any(Function)
+    expect(permissionsService.ensureActivityWritePermission).toHaveBeenCalledTimes(1)
+    expect(permissionsService.ensureActivityWritePermission).toHaveBeenCalledWith('activity-1', req)
+    expect(activityService.update).toHaveBeenCalledWith('course-1', 'activity-1', { graded: true })
+  })
+
+  it("update devrait refuser avant de lire le corps si l'utilisateur ne peut pas modifier l'activité", async () => {
+    permissionsService.ensureActivityWritePermission.mockRejectedValue(
+      new ForbiddenResponse('You cannot modify this activity')
     )
+
+    await expect(controller.update(req, 'course-1', 'activity-1', {} as never)).rejects.toBeInstanceOf(
+      ForbiddenResponse
+    )
+
+    expect(activityService.fromInput).not.toHaveBeenCalled()
+    expect(activityService.update).not.toHaveBeenCalled()
   })
 
   it('reload devrait déléguer avec un guard de permission écriture', async () => {

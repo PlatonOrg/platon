@@ -437,4 +437,56 @@ describe('PlayerManager', () => {
       ).rejects.toBeInstanceOf(ForbiddenResponse)
     })
   })
+
+  describe("evaluate / saveTemporaryAnswer (dates de l'activité pour le joueur)", () => {
+    const exerciseOf = (activity: { openAt: Date | null; closeAt: Date | null }) =>
+      createExerciseSession({
+        userId: null,
+        activity: { id: 'activity-id', ...activity } as any,
+        variables: { answers: {}, '.meta': { grades: [], totalAttempts: 0 } } as any,
+      })
+
+    it("evaluate rejette avant l'ouverture de l'activité, sans rien enregistrer", async () => {
+      manager.findExerciseSessionById.mockResolvedValue(
+        exerciseOf({ openAt: new Date(Date.now() + 3600 * 1000), closeAt: null })
+      )
+
+      await expect(
+        manager.evaluate({ sessionId: 'exercise-session-id', action: 'SAVE_ANSWER' } as any)
+      ).rejects.toMatchObject({ message: 'This activity is not open.' })
+      expect(manager.updateSession).not.toHaveBeenCalled()
+    })
+
+    it("saveTemporaryAnswer rejette avant l'ouverture de l'activité, sans rien enregistrer", async () => {
+      manager.findExerciseSessionById.mockResolvedValue(
+        exerciseOf({ openAt: new Date(Date.now() + 3600 * 1000), closeAt: null })
+      )
+
+      await expect(
+        manager.saveTemporaryAnswer({ sessionId: 'exercise-session-id', action: 'SAVE_ANSWER' } as any)
+      ).rejects.toMatchObject({ message: 'This activity is not open.' })
+      expect(manager.updateSession).not.toHaveBeenCalled()
+    })
+
+    it('saveTemporaryAnswer rejette quand aucune période ne concerne le joueur (dates invalides)', async () => {
+      manager.findExerciseSessionById.mockResolvedValue(
+        exerciseOf({ openAt: new Date(Number.NaN), closeAt: new Date(Number.NaN) })
+      )
+
+      await expect(
+        manager.saveTemporaryAnswer({ sessionId: 'exercise-session-id', action: 'SAVE_ANSWER' } as any)
+      ).rejects.toMatchObject({ message: 'This activity is not open.' })
+      expect(manager.updateSession).not.toHaveBeenCalled()
+    })
+
+    it("evaluate accepte une réponse pendant l'ouverture de l'activité", async () => {
+      manager.findExerciseSessionById.mockResolvedValue(
+        exerciseOf({ openAt: new Date(Date.now() - 3600 * 1000), closeAt: new Date(Date.now() + 3600 * 1000) })
+      )
+
+      await expect(
+        manager.evaluate({ sessionId: 'exercise-session-id', action: 'SAVE_ANSWER' } as any)
+      ).resolves.toBeDefined()
+    })
+  })
 })

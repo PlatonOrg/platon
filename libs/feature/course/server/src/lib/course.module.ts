@@ -7,8 +7,6 @@ import { ActivityCorrectorController } from './activity-corrector/activity-corre
 import { ActivityCorrectorEntity } from './activity-corrector/activity-corrector.entity'
 import { ActivityCorrectorService } from './activity-corrector/activity-corrector.service'
 import { ActivityCorrectorView } from './activity-corrector/activity-corrector.view'
-import { ActivityMemberController } from './activity-member/activity-member.controller'
-import { ActivityMemberEntity } from './activity-member/activity-member.entity'
 import { ActivityMemberService } from './activity-member/activity-member.service'
 import { ActivityMemberView } from './activity-member/activity-member.view'
 import { ActivityController } from './activity/activity.controller'
@@ -62,7 +60,6 @@ import { CourseMonitorPresenceController } from './course-monitor-presence/cours
       CourseSectionEntity,
       ActivityEntity,
       ActivityMemberView,
-      ActivityMemberEntity,
       ActivityCorrectorView,
       ActivityCorrectorEntity,
       CourseDemoEntity,
@@ -76,7 +73,6 @@ import { CourseMonitorPresenceController } from './course-monitor-presence/cours
     CourseMemberController,
     CourseSectionController,
     ActivityController,
-    ActivityMemberController,
     ActivityCorrectorController,
     CourseDemoController,
     CourseGroupController,
@@ -118,6 +114,7 @@ import { CourseMonitorPresenceController } from './course-monitor-presence/cours
     CourseDemoService,
     ActivityCorrectorService,
     CourseNotificationService,
+    CoursePermissionsService,
     ActivityGroupService,
     CourseGroupService,
     ActivityDatesService,

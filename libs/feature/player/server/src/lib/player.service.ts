@@ -2,7 +2,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { OnEvent } from '@nestjs/event-emitter'
 import { ForbiddenResponse, NotFoundResponse, User, deepCopy, isTeacherRole } from '@platon/core/common'
-import { EventService, UserEntity } from '@platon/core/server'
+import { EventService, IRequest, UserEntity } from '@platon/core/server'
 import {
   ACTIVITY_FILE_EXTENSION,
   ActivityExercise,
@@ -18,6 +18,7 @@ import {
   ActivityEntity,
   ActivityService,
   CourseNotificationService,
+  CoursePermissionsService,
   ON_CHALLENGE_SUCCEEDED_EVENT,
   ON_RELOAD_ACTIVITY_EVENT,
   ON_TERMINATE_ACTIVITY_EVENT,
@@ -86,7 +87,8 @@ export class PlayerService extends PlayerManager {
     private readonly activityService: ActivityService,
     private readonly resourceFileService: ResourceFileService,
     private readonly peerService: PeerService,
-    private readonly courseNotificationService: CourseNotificationService
+    private readonly courseNotificationService: CourseNotificationService,
+    private readonly coursePermissionsService: CoursePermissionsService
   ) {
     super(sandboxService)
   }
@@ -142,9 +144,8 @@ export class PlayerService extends PlayerManager {
   }
 
   /**
-   * Vérifie si une activité est accessible en fonction de ses dates d'ouverture et de fermeture
-   * @param activity L'activité à vérifier
-   * @throws ForbiddenResponse si l'activité n'est pas encore ouverte ou est fermée
+   * Sets on the activity the dates of the person of the request, which the player shows: a planned
+   * activity counts down to its opening, a closed one shows the answers. Nothing is refused here.
    */
   private async checkActivityDateRestrictions(activity: ActivityEntity): Promise<void> {
     if (activity.ignoreRestrictions) {
@@ -166,7 +167,9 @@ export class PlayerService extends PlayerManager {
     }
   }
 
-  async playActivity(activityId: string, user: User): Promise<PlayActivityOuput> {
+  async playActivity(activityId: string, req: IRequest): Promise<PlayActivityOuput> {
+    const user = req.user
+    await this.coursePermissionsService.ensureActivityReadPermission(activityId, req)
     let activitySession = await this.sessionService.findUserActivity(activityId, user.id)
     if (!activitySession) {
       const activity = await this.activityService.findByIdForUser(activityId, user)
@@ -178,6 +181,7 @@ export class PlayerService extends PlayerManager {
         isBuilt: true,
       })
     }
+
     if (activitySession.activity) {
       await this.checkActivityDateRestrictions(activitySession.activity)
     }
@@ -282,12 +286,7 @@ export class PlayerService extends PlayerManager {
     if (activitySession.userId && activitySession.userId !== user?.id) {
       throw new ForbiddenResponse("Vous n'avez pas accès à cette session.")
     }
-    if (activitySession.activity?.openAt && activitySession.activity.openAt > new Date()) {
-      throw new ForbiddenResponse("L'activité n'est pas encore ouverte.")
-    }
-    if (activitySession.activity?.closeAt && activitySession.activity.closeAt < new Date()) {
-      throw new ForbiddenResponse("L'activité est fermée.")
-    }
+    this.ensureSessionOpen(activitySession)
 
     const session = await this.buildNext(activitySession)
 

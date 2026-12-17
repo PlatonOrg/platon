@@ -136,6 +136,11 @@ export class CreateCourseActivityDTO implements CreateActivity {
   @ApiProperty()
   readonly closeAt?: Date
 
+  @IsOptional()
+  @IsBoolean()
+  @ApiProperty()
+  readonly isChallenge?: boolean
+
   @Transform(({ value }) => toArray(value))
   @IsString({ each: true })
   @IsOptional()
@@ -167,6 +172,11 @@ export class UpdateCourseActivityDTO implements UpdateActivity {
   @IsOptional()
   @ApiProperty()
   readonly colorHue?: number | null
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiProperty()
+  readonly hidden?: boolean
 
   @IsOptional()
   @IsBoolean()

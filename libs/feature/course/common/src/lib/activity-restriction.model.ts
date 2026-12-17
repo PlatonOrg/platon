@@ -50,9 +50,18 @@ export interface ActivityDates {
   readonly closeAt?: Date
 }
 
-const toDate = (value?: Date | string | null): Date | undefined => (value ? new Date(value) : undefined)
+const toDate = (value?: Date | string | null): Date | undefined => {
+  if (value === undefined || value === null) {
+    return undefined
+  }
 
-const isOthers = (period: RestrictionList) => period.restriction.some((r) => r.type === RestrictionType.Others)
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime()) ? undefined : date
+}
+
+const isOthers = (period: RestrictionList): boolean =>
+  period.restriction.some((restriction) => restriction.type === RestrictionType.Others)
 
 /**
  * Whether a member list names the person: one of their member rows, or one person of a user group,
@@ -65,26 +74,82 @@ const names = (restriction: Restriction, subject: RestrictionSubject): boolean =
   switch (restriction.type) {
     case RestrictionType.Members:
       return listNames((restriction.config as RestrictionConfig['Members']).members, subject)
+
     case RestrictionType.Correctors:
       return listNames((restriction.config as RestrictionConfig['Correctors']).correctors, subject)
+
     case RestrictionType.Groups:
       return !!(restriction.config as RestrictionConfig['Groups']).groups?.some((id) => subject.groupIds.has(id))
+
     default:
       return false
   }
 }
 
+/**
+ * Whether the period contains a restriction naming the person.
+ * Restrictions within one period are combined with OR.
+ */
+const periodNames = (period: RestrictionList, subject: RestrictionSubject): boolean =>
+  period.restriction.some((restriction) => names(restriction, subject))
+
 const periodDates = (period: RestrictionList): ActivityDates => {
-  const range = period.restriction.find((r) => r.type === RestrictionType.DateRange)?.config as
+  const range = period.restriction.find((restriction) => restriction.type === RestrictionType.DateRange)?.config as
     | RestrictionConfig['DateRange']
     | undefined
-  return { openAt: toDate(range?.start), closeAt: toDate(range?.end) }
+
+  return {
+    openAt: toDate(range?.start),
+    closeAt: toDate(range?.end),
+  }
+}
+
+const baseDates = (activity: { openAt?: Date | string | null; closeAt?: Date | string | null }): ActivityDates => ({
+  openAt: toDate(activity.openAt),
+  closeAt: toDate(activity.closeAt),
+})
+
+/**
+ * Returns all date ranges accessible to the subject.
+ *
+ * - Without restrictions, or when restrictions are ignored, uses the activity dates.
+ * - Returns all specific periods that name the subject.
+ * - If no specific period names the subject, uses the "Others" period, if present.
+ * - Returns an empty array when no period concerns the subject.
+ */
+export const activityDateRangesFor = (
+  activity: {
+    openAt?: Date | string | null
+    closeAt?: Date | string | null
+    ignoreRestrictions?: boolean | null
+    restrictions?: RestrictionList[] | null
+  },
+  subject: RestrictionSubject
+): ActivityDates[] => {
+  const periods = Array.isArray(activity.restrictions) ? activity.restrictions : []
+
+  if (activity.ignoreRestrictions || !periods.length) {
+    return [baseDates(activity)]
+  }
+
+  const matchingPeriods = periods.filter((period) => !isOthers(period) && periodNames(period, subject))
+
+  if (matchingPeriods.length) {
+    return matchingPeriods.map(periodDates)
+  }
+
+  const othersPeriod = periods.find(isOthers)
+
+  return othersPeriod ? [periodDates(othersPeriod)] : []
 }
 
 /**
- * The dates of an activity for a person: those of the first period that names them, else those of
- * the "Others" period, else `null` when no period concerns them. A period without a date range gives
- * no dates. Without restrictions, or when they are ignored, the activity's own dates.
+ * The date range of an activity for the subject:
+ *
+ * - A range open now.
+ * - Otherwise, the next range to open.
+ * - Otherwise, the range that ended last.
+ * - `null` when no period concerns the subject. A range that closes before it opens is skipped.
  */
 export const activityDatesFor = (
   activity: {
@@ -95,12 +160,55 @@ export const activityDatesFor = (
   },
   subject: RestrictionSubject
 ): ActivityDates | null => {
-  const periods = Array.isArray(activity.restrictions) ? activity.restrictions : []
-  if (activity.ignoreRestrictions || !periods.length) {
-    return { openAt: toDate(activity.openAt), closeAt: toDate(activity.closeAt) }
+  const ranges = activityDateRangesFor(activity, subject)
+  const now = Date.now()
+
+  const getStart = (range: ActivityDates): number | undefined => range.openAt?.getTime()
+
+  const getEnd = (range: ActivityDates): number | undefined => range.closeAt?.getTime()
+
+  const isValidRange = (range: ActivityDates): boolean => {
+    const start = getStart(range)
+    const end = getEnd(range)
+
+    return start === undefined || end === undefined || end >= start
   }
 
-  const named = periods.find((period) => !isOthers(period) && period.restriction.some((r) => names(r, subject)))
-  const period = named ?? periods.find(isOthers)
-  return period ? periodDates(period) : null
+  const validRanges = ranges.filter(isValidRange)
+
+  // 1. A range open now
+  const currentRange = validRanges
+    .filter((range) => {
+      const start = getStart(range)
+      const end = getEnd(range)
+
+      return (start === undefined || start <= now) && (end === undefined || end >= now)
+    })
+    .sort((a, b) => (getStart(a) ?? -Infinity) - (getStart(b) ?? -Infinity))[0]
+
+  if (currentRange) {
+    return currentRange
+  }
+
+  // 2. The next range to open
+  const nextRange = validRanges
+    .filter((range) => {
+      const start = getStart(range)
+      return start !== undefined && start > now
+    })
+    .sort((a, b) => getStart(a)! - getStart(b)!)[0]
+
+  if (nextRange) {
+    return nextRange
+  }
+
+  // 3. The range that ended last
+  const lastRange = validRanges
+    .filter((range) => {
+      const end = getEnd(range)
+      return end !== undefined && end < now
+    })
+    .sort((a, b) => getEnd(b)! - getEnd(a)!)[0]
+
+  return lastRange ?? null
 }

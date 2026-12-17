@@ -4,7 +4,6 @@ import {
   Activity,
   ActivityCorrector,
   ActivityFilters,
-  ActivityMember,
   Course,
   CourseDemo,
   CourseDemoAccessResponse,
@@ -14,7 +13,6 @@ import {
   CourseSection,
   CreateActivity,
   CreateActivityCorrector,
-  CreateActivityMember,
   CreateCourse,
   CreateCourseMember,
   CreateCourseSection,
@@ -34,7 +32,6 @@ import {
 } from '@platon/feature/course/common'
 import { Observable, Subject, tap } from 'rxjs'
 import { ActivityCorrectorProvider } from '../models/activity-corrector.provider'
-import { ActivityMemberProvider } from '../models/activity-member.provider'
 import { ActivityProvider } from '../models/activity-provider'
 import { CourseMemberProvider } from '../models/course-member-provider'
 import { CourseProvider } from '../models/course-provider'
@@ -52,7 +49,6 @@ export class CourseService {
   private readonly courseDemoProvider = inject(CourseDemoProvider)
   private readonly courseGroupProvider = inject(CourseGroupProvider)
   private readonly activityProvider = inject(ActivityProvider)
-  private readonly activityMemberProvider = inject(ActivityMemberProvider)
   private readonly activityCorrectorProvider = inject(ActivityCorrectorProvider)
   private readonly activityGroupProvider = inject(ActivityGroupProvider)
 
@@ -237,25 +233,6 @@ export class CourseService {
 
   updateActivityRestrictions(activity: Activity, restrictions: RestrictionList[]): Observable<Activity> {
     return this.activityProvider.updateRestrictions(activity, restrictions)
-  }
-
-  //#endregion
-
-  //#region Activity Members
-  createActivityMember(activity: Activity, input: CreateActivityMember): Observable<ActivityMember> {
-    return this.activityMemberProvider.create(activity, input)
-  }
-
-  updateActivityMembers(activity: Activity, input: CreateActivityMember[]): Observable<ListResponse<ActivityMember>> {
-    return this.activityMemberProvider.update(activity, input)
-  }
-
-  searchActivityMembers(activity: Activity): Observable<ListResponse<ActivityMember>> {
-    return this.activityMemberProvider.search(activity)
-  }
-
-  deleteActivityMember(member: ActivityMember): Observable<void> {
-    return this.activityMemberProvider.delete(member)
   }
 
   //#endregion

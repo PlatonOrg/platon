@@ -218,9 +218,8 @@ export class CourseActivitySettingsComponent implements OnInit {
       })
     )
 
-    const [courseMembers, _activityMembers, _activityCorrectors, courseGroups, _activityGroups] = await Promise.all([
+    const [courseMembers, _activityCorrectors, courseGroups, _activityGroups] = await Promise.all([
       firstValueFrom(this.courseService.searchMembers(course)),
-      firstValueFrom(this.courseService.searchActivityMembers(this.activity)),
       firstValueFrom(this.courseService.searchActivityCorrector(this.activity)),
       firstValueFrom(this.courseService.listGroups(course.id)),
       firstValueFrom(this.courseService.searchActivityGroups(this.activity.id)),

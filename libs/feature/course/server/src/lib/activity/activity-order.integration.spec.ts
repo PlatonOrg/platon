@@ -18,6 +18,7 @@ import { CourseSectionEntity } from '../section/section.entity'
 import { ActivityDatesService } from './activity-dates.service'
 import { ActivityEntity } from './activity.entity'
 import { ActivityService } from './activity.service'
+import { ActivityGroupEntity } from '../activity-group/activity-group.entity'
 
 /** The order of the activities of a course, written on a real Postgres. */
 describe('ActivityService.updateActivitesOrder (integration)', () => {
@@ -35,6 +36,7 @@ describe('ActivityService.updateActivitesOrder (integration)', () => {
       CourseGroupEntity,
       CourseSectionEntity,
       ActivityEntity,
+      ActivityGroupEntity,
     ])
     dataSource = testDb.dataSource
     activities = dataSource.getRepository(ActivityEntity)
@@ -53,6 +55,7 @@ describe('ActivityService.updateActivitesOrder (integration)', () => {
         { provide: getRepositoryToken(ActivityEntity), useValue: activities },
         { provide: getRepositoryToken(ResourceEntity), useValue: unused },
         { provide: getRepositoryToken(CourseGroupMemberEntity), useValue: unused },
+        { provide: getRepositoryToken(ActivityGroupEntity), useValue: unused },
         { provide: ActivityGroupService, useValue: unused },
         { provide: ResourceService, useValue: unused },
       ],

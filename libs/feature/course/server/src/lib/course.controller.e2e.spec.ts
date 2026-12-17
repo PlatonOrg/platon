@@ -7,6 +7,7 @@ import { Course, CourseMemberRoles } from '@platon/feature/course/common'
 import { ActivityGroupService } from './activity-group/activity-group.service'
 import { ActivityMemberService } from './activity-member/activity-member.service'
 import { ActivityService } from './activity/activity.service'
+import { ActivityDatesService } from './activity/activity-dates.service'
 import { CourseGroupMemberController } from './course-group-member/course-group-member.controller'
 import { CourseGroupMemberEntity } from './course-group-member/course-group-member.entity'
 import { CourseGroupMemberService } from './course-group-member/course-group-member.service'
@@ -38,6 +39,7 @@ const request = require('supertest')
     { provide: ActivityMemberService, useValue: {} },
     { provide: ActivityGroupService, useValue: {} },
     { provide: ActivityService, useValue: {} },
+    { provide: ActivityDatesService, useValue: {} },
   ],
   exports: [
     CourseNotificationService,
@@ -46,6 +48,7 @@ const request = require('supertest')
     ActivityMemberService,
     ActivityGroupService,
     ActivityService,
+    ActivityDatesService,
   ],
 })
 class UnusedServicesModule {}

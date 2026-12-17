@@ -2,28 +2,34 @@ import { ExpandContext } from '@cisstech/nestjs-expand'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import { IRequest, UserEntity } from '@platon/core/server'
-import { MockRepository, mockRepository, mockSelectQueryBuilder } from '@platon/core/testing/server'
-import { ActivityEntity, CourseDTO, CourseMemberService } from '@platon/feature/course/server'
-import { SelectQueryBuilder } from 'typeorm'
+import { MockRepository, mockRepository } from '@platon/core/testing/server'
+import { ActivityService, CourseDTO, CourseMemberService } from '@platon/feature/course/server'
 import { SessionEntity } from '../sessions/session.entity'
 import { CourseExpander } from './course.expander'
 
 describe('CourseExpander', () => {
   let expander: CourseExpander
   let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'findViewsByCourseIds'>>
-  let activityRepository: MockRepository<ActivityEntity>
+  let activityService: jest.Mocked<Pick<ActivityService, 'listedTo'>>
   let sessionRepository: MockRepository<SessionEntity>
 
+  const user = { id: 'user-1' } as UserEntity
+  const context = {
+    parent: { id: 'course-1' } as CourseDTO,
+    request: { user } as IRequest,
+  } as ExpandContext<IRequest, CourseDTO>
+
   beforeEach(async () => {
-    courseMemberService = { findViewsByCourseIds: jest.fn() }
-    activityRepository = mockRepository<ActivityEntity>()
+    courseMemberService = { findViewsByCourseIds: jest.fn().mockResolvedValue([]) }
+    activityService = { listedTo: jest.fn().mockResolvedValue([]) }
     sessionRepository = mockRepository<SessionEntity>()
+    sessionRepository.find.mockResolvedValue([])
 
     const module = await Test.createTestingModule({
       providers: [
         CourseExpander,
         { provide: CourseMemberService, useValue: courseMemberService },
-        { provide: getRepositoryToken(ActivityEntity), useValue: activityRepository },
+        { provide: ActivityService, useValue: activityService },
         { provide: getRepositoryToken(SessionEntity), useValue: sessionRepository },
       ],
     }).compile()
@@ -35,47 +41,48 @@ describe('CourseExpander', () => {
     jest.clearAllMocks()
   })
 
-  it('devrait calculer les compteurs de membres et activités du cours', async () => {
+  it('should count the members of the course by role', async () => {
     courseMemberService.findViewsByCourseIds.mockResolvedValue([
       { role: 'student' },
       { role: 'student' },
       { role: 'teacher' },
     ] as never)
-    sessionRepository.find.mockResolvedValue([])
-    const qb = mockSelectQueryBuilder<ActivityEntity>()
-    qb.getMany.mockResolvedValue([{ isChallenge: true }, { isChallenge: false }] as ActivityEntity[])
-    activityRepository.createQueryBuilder.mockReturnValue(qb as unknown as SelectQueryBuilder<ActivityEntity>)
-
-    const context = {
-      parent: { id: 'course-1' } as CourseDTO,
-      request: { user: { id: 'user-1' } as UserEntity } as IRequest,
-    } as ExpandContext<IRequest, CourseDTO>
 
     const result = await expander.statistic(context)
 
     expect(result.studentCount).toBe(2)
     expect(result.teacherCount).toBe(1)
+  })
+
+  it('should count the activities and challenges the course lists to the user', async () => {
+    activityService.listedTo.mockResolvedValue([
+      { id: 'a1', isChallenge: true },
+      { id: 'a2', isChallenge: false },
+    ])
+
+    const result = await expander.statistic(context)
+
+    expect(activityService.listedTo).toHaveBeenCalledWith('course-1', user)
     expect(result.activityCount).toBe(2)
     expect(result.challengeCount).toBe(1)
   })
 
-  it('devrait calculer le temps passé et la progression moyenne à partir des sessions', async () => {
-    courseMemberService.findViewsByCourseIds.mockResolvedValue([])
+  it('should sum the time and average the progression over the sessions of the listed activities', async () => {
+    activityService.listedTo.mockResolvedValue([{ id: 'a1', isChallenge: false }])
     sessionRepository.find.mockResolvedValue([
       {
+        activityId: 'a1',
         startedAt: new Date('2024-01-01T00:00:00Z'),
         lastGradedAt: new Date('2024-01-01T00:05:00Z'),
         variables: { navigation: { exercises: [{ state: 'SUCCEEDED' }, { state: 'NOT_STARTED' }] } },
       },
+      {
+        activityId: 'hidden-activity',
+        startedAt: new Date('2024-01-01T00:00:00Z'),
+        lastGradedAt: new Date('2024-01-01T01:00:00Z'),
+        variables: { navigation: { exercises: [{ state: 'SUCCEEDED' }] } },
+      },
     ] as unknown as SessionEntity[])
-    const qb = mockSelectQueryBuilder<ActivityEntity>()
-    qb.getMany.mockResolvedValue([{ isChallenge: false }] as ActivityEntity[])
-    activityRepository.createQueryBuilder.mockReturnValue(qb as unknown as SelectQueryBuilder<ActivityEntity>)
-
-    const context = {
-      parent: { id: 'course-1' } as CourseDTO,
-      request: { user: { id: 'user-1' } as UserEntity } as IRequest,
-    } as ExpandContext<IRequest, CourseDTO>
 
     const result = await expander.statistic(context)
 
@@ -83,17 +90,8 @@ describe('CourseExpander', () => {
     expect(result.progression).toBe(50)
   })
 
-  it('devrait retourner une progression à 0 sans session valorisée', async () => {
-    courseMemberService.findViewsByCourseIds.mockResolvedValue([])
-    sessionRepository.find.mockResolvedValue([])
-    const qb = mockSelectQueryBuilder<ActivityEntity>()
-    qb.getMany.mockResolvedValue([] as ActivityEntity[])
-    activityRepository.createQueryBuilder.mockReturnValue(qb as unknown as SelectQueryBuilder<ActivityEntity>)
-
-    const context = {
-      parent: { id: 'course-1' } as CourseDTO,
-      request: { user: { id: 'user-1' } as UserEntity } as IRequest,
-    } as ExpandContext<IRequest, CourseDTO>
+  it('should give a progression of 0 without any session', async () => {
+    activityService.listedTo.mockResolvedValue([{ id: 'a1', isChallenge: false }])
 
     const result = await expander.statistic(context)
 

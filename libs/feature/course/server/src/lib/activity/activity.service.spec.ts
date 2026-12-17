@@ -8,24 +8,28 @@ import { CLS_REQ } from 'nestjs-cls'
 import { Optional } from 'typescript-optional'
 import { ActivityGroupService } from '../activity-group/activity-group.service'
 import { ActivityMemberService } from '../activity-member/activity-member.service'
+import { ActivityMemberView } from '../activity-member/activity-member.view'
 import { CourseGroupMemberEntity } from '../course-group-member/course-group-member.entity'
 import { CourseMemberService } from '../course-member/course-member.service'
 import { ActivityDatesService } from './activity-dates.service'
+import { ActivityGroupEntity } from '../activity-group/activity-group.entity'
 import { ActivityEntity } from './activity.entity'
 import { ActivityService } from './activity.service'
 import { ON_RELOAD_ACTIVITY_EVENT } from './activity.event'
 import { CourseNotificationService } from '../course-notification/course-notification.service'
+import { In } from 'typeorm'
 
 describe('ActivityService', () => {
   let service: ActivityService
   let repository: MockRepository<ActivityEntity>
   let resourceRepository: MockRepository<ResourceEntity>
   let courseGroupMemberRepository: MockRepository<CourseGroupMemberEntity>
+  let activityGroupRepository: MockRepository<ActivityGroupEntity>
   let fileService: jest.Mocked<Pick<ResourceFileService, 'compile'>>
   let eventService: jest.Mocked<Pick<EventService, 'emit' | 'emitAsync'>>
   let databaseService: jest.Mocked<Pick<DatabaseService, 'resolveVirtualColumns'>>
   let notificationService: jest.Mocked<Pick<CourseNotificationService, 'notifyActivityBeingClosed'>>
-  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isPrivateMember' | 'isMember'>>
+  let activityMemberService: jest.Mocked<Pick<ActivityMemberService, 'isMember'>>
   let courseMemberService: jest.Mocked<Pick<CourseMemberService, 'hasWritePermission'>>
   let activityDatesService: jest.Mocked<
     Pick<ActivityDatesService, 'updateActivitiesDates' | 'reopenOrCloseAllRestrictions'>
@@ -49,14 +53,15 @@ describe('ActivityService', () => {
     resourceRepository = mockRepository<ResourceEntity>()
     resourceRepository.find.mockResolvedValue([])
     courseGroupMemberRepository = mockRepository<CourseGroupMemberEntity>()
+    activityGroupRepository = mockRepository<ActivityGroupEntity>()
     fileService = { compile: jest.fn() }
     eventService = { emit: jest.fn(), emitAsync: jest.fn().mockResolvedValue([]) }
     databaseService = { resolveVirtualColumns: jest.fn().mockResolvedValue(undefined) }
     notificationService = { notifyActivityBeingClosed: jest.fn().mockResolvedValue(undefined) }
-    activityMemberService = { isPrivateMember: jest.fn(), isMember: jest.fn() }
+    activityMemberService = { isMember: jest.fn() }
     courseMemberService = { hasWritePermission: jest.fn().mockResolvedValue(false) }
     activityDatesService = {
-      updateActivitiesDates: jest.fn().mockResolvedValue({ start: undefined, end: undefined }),
+      updateActivitiesDates: jest.fn().mockResolvedValue(undefined),
       reopenOrCloseAllRestrictions: jest.fn().mockResolvedValue(undefined),
     }
     activityGroupService = { isUserInActivityGroup: jest.fn(), numberOfGroups: jest.fn() }
@@ -77,6 +82,7 @@ describe('ActivityService', () => {
         { provide: getRepositoryToken(ActivityEntity), useValue: repository },
         { provide: getRepositoryToken(ResourceEntity), useValue: resourceRepository },
         { provide: getRepositoryToken(CourseGroupMemberEntity), useValue: courseGroupMemberRepository },
+        { provide: getRepositoryToken(ActivityGroupEntity), useValue: activityGroupRepository },
         { provide: ActivityGroupService, useValue: activityGroupService },
         { provide: ResourceService, useValue: resourceService },
       ],
@@ -90,29 +96,87 @@ describe('ActivityService', () => {
   })
 
   describe('search', () => {
-    it('devrait utiliser une requête simple (sans jointure membre) pour un admin', async () => {
-      request.user = { ...request.user, role: 'admin' } as User
+    beforeEach(() => {
+      const subQb = {
+        select: jest.fn().mockReturnThis(),
+        leftJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('SELECT user_id'),
+      }
+      courseGroupMemberRepository.createQueryBuilder.mockReturnValue(subQb as never)
+
+      const activityGroupSubQb = {
+        select: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('SELECT activity_group_id'),
+      }
+
+      activityGroupRepository.createQueryBuilder.mockReturnValue(activityGroupSubQb as never)
+    })
+
+    it('devrait utiliser une requête simple pour un utilisateur ayant le droit effectif d’écriture du cours', async () => {
+      courseMemberService.hasWritePermission.mockResolvedValue(true)
       const qb = mockSelectQueryBuilder<ActivityEntity>()
       qb.getManyAndCount.mockResolvedValue([[], 0])
       repository.createQueryBuilder.mockReturnValue(qb)
 
       await service.search('course-1')
 
+      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith('course-1', request.user)
       expect(qb.where).toHaveBeenCalledWith(`activity.course_id = :courseId`, { courseId: 'course-1' })
       expect(qb.leftJoin).not.toHaveBeenCalled()
     })
 
-    it('devrait joindre la vue membre et le sous-select de groupe pour un non-admin', async () => {
+    it('devrait joindre les membres et appliquer la visibilité pour un utilisateur sans droit d’écriture', async () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
       qb.getManyAndCount.mockResolvedValue([[], 0])
       repository.createQueryBuilder.mockReturnValue(qb)
-      const subQb = {
-        select: jest.fn().mockReturnThis(),
-        leftJoin: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-      }
-      courseGroupMemberRepository.createQueryBuilder.mockReturnValue(subQb as never)
+
+      await service.search('course-1')
+
+      expect(qb.leftJoin).toHaveBeenCalledWith(
+        ActivityMemberView,
+        'member',
+        'member.activity_id = activity.id AND member.id = :userId',
+        { userId: 'user-1' }
+      )
+      expect(qb.leftJoin).toHaveBeenCalledWith('activity.section', 'section')
+      expect(qb.andWhere).toHaveBeenCalledWith(expect.stringContaining('activity.creator_id = :creatorId'), {
+        creatorId: 'user-1',
+      })
+    })
+
+    it("devrait donner au créateur les droits d'écriture sur son activité, sans droit d'écriture sur le cours", async () => {
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      const own = buildActivity({ creatorId: 'user-1' })
+      const other = buildActivity({ id: 'activity-2', creatorId: 'someone-else' })
+      qb.getManyAndCount.mockResolvedValue([[own, other], 2])
+      repository.createQueryBuilder.mockReturnValue(qb)
+
+      await service.search('course-1')
+
+      expect(own.permissions).toEqual({ answer: true, update: true, viewStats: true, viewResource: true })
+      expect(other.permissions).toEqual({ answer: true, update: false, viewStats: false, viewResource: false })
+    })
+
+    it('ne recalcule le droit d’écriture qu’une fois par cours pour une liste d’activités', async () => {
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      qb.getManyAndCount.mockResolvedValue([[buildActivity(), buildActivity({ id: 'activity-2' })], 2])
+      repository.createQueryBuilder.mockReturnValue(qb)
+
+      await service.search('course-1')
+
+      // Une fois dans canSeeHidden, puis une fois dans addVirtualColumns pour ce cours.
+      expect(courseMemberService.hasWritePermission).toHaveBeenCalledTimes(2)
+    })
+
+    it('un admin plateforme rétrogradé dans le cours reste soumis au filtre des membres', async () => {
+      request.user = { ...request.user, role: 'admin' } as User
+      courseMemberService.hasWritePermission.mockResolvedValue(false)
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      qb.getManyAndCount.mockResolvedValue([[], 0])
+      repository.createQueryBuilder.mockReturnValue(qb)
 
       await service.search('course-1')
 
@@ -122,6 +186,7 @@ describe('ActivityService', () => {
 
     it('devrait filtrer par sectionId et challenge', async () => {
       request.user = { ...request.user, role: 'admin' } as User
+      courseMemberService.hasWritePermission.mockResolvedValue(true)
       const qb = mockSelectQueryBuilder<ActivityEntity>()
       qb.getManyAndCount.mockResolvedValue([[], 0])
       repository.createQueryBuilder.mockReturnValue(qb)
@@ -130,6 +195,43 @@ describe('ActivityService', () => {
 
       expect(qb.andWhere).toHaveBeenCalledWith(`section_id = :sectionId`, { sectionId: 'section-1' })
       expect(qb.andWhere).toHaveBeenCalledWith(`is_challenge = :isChallenge`, { isChallenge: true })
+    })
+
+    it('devrait utiliser le repository ActivityGroupEntity pour créer la sous-requête des groupes', async () => {
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      qb.getManyAndCount.mockResolvedValue([[], 0])
+      repository.createQueryBuilder.mockReturnValue(qb)
+
+      const activityGroupSubQb = {
+        select: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('SELECT activity_group_id'),
+      }
+      activityGroupRepository.createQueryBuilder.mockReturnValue(activityGroupSubQb as never)
+
+      await service.search('course-1')
+      expect(activityGroupRepository.createQueryBuilder).toHaveBeenCalledWith('activityGroup')
+      expect(activityGroupSubQb.select).toHaveBeenCalledWith('activityGroup.id')
+      expect(activityGroupSubQb.where).toHaveBeenCalledWith('activityGroup.activity_id = activity.id')
+    })
+  })
+
+  describe('hasWritePermission', () => {
+    it("devrait accorder l'écriture au créateur de l'activité sans lire ses droits sur le cours", async () => {
+      await expect(service.hasWritePermission(buildActivity({ creatorId: 'user-1' }), request.user)).resolves.toBe(true)
+      expect(courseMemberService.hasWritePermission).not.toHaveBeenCalled()
+    })
+
+    it("devrait suivre le droit d'écriture sur le cours pour un autre utilisateur", async () => {
+      courseMemberService.hasWritePermission.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+      await expect(service.hasWritePermission(buildActivity(), request.user)).resolves.toBe(true)
+      await expect(service.hasWritePermission(buildActivity(), request.user)).resolves.toBe(false)
+      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith('course-1', request.user)
+    })
+
+    it("devrait refuser l'écriture sans utilisateur", async () => {
+      await expect(service.hasWritePermission(buildActivity(), undefined)).resolves.toBe(false)
     })
   })
 
@@ -142,17 +244,42 @@ describe('ActivityService', () => {
       await expect(service.findByIdForUser('activity-1', request.user)).rejects.toBeInstanceOf(NotFoundResponse)
     })
 
-    it("devrait autoriser le créateur de l'activité", async () => {
+    it("devrait autoriser le créateur de l'activité, même cachée et même sans droit d'écriture sur le cours", async () => {
       const qb = mockSelectQueryBuilder<ActivityEntity>()
-      const activity = buildActivity({ creatorId: 'user-1' })
+      const activity = buildActivity({ creatorId: 'user-1', hidden: true })
       qb.getOne.mockResolvedValue(activity)
       repository.createQueryBuilder.mockReturnValue(qb)
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
+
+      await expect(service.findByIdForUser('activity-1', request.user)).resolves.toBe(activity)
+      expect(activityMemberService.isMember).not.toHaveBeenCalled()
+    })
+
+    it('devrait autoriser un éditeur du cours même sans appartenance à l’activité', async () => {
+      courseMemberService.hasWritePermission.mockResolvedValue(true)
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      const activity = buildActivity({ creatorId: 'someone-else', hidden: true })
+      qb.getOne.mockResolvedValue(activity)
+      repository.createQueryBuilder.mockReturnValue(qb)
+
+      await expect(service.findByIdForUser('activity-1', request.user)).resolves.toBe(activity)
+      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith('course-1', request.user)
+      expect(activityMemberService.isMember).not.toHaveBeenCalled()
+    })
+
+    it('ne devrait pas traiter un admin plateforme rétrogradé comme un éditeur du cours', async () => {
+      request.user = { ...request.user, role: 'admin' } as User
+      courseMemberService.hasWritePermission.mockResolvedValue(false)
+      const qb = mockSelectQueryBuilder<ActivityEntity>()
+      const activity = buildActivity({ creatorId: 'someone-else' })
+      qb.getOne.mockResolvedValue(activity)
+      repository.createQueryBuilder.mockReturnValue(qb)
+      // La vérification d'appartenance échoue pour cet utilisateur.
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
 
-      await expect(service.findByIdForUser('activity-1', request.user)).resolves.toBe(activity)
+      await expect(service.findByIdForUser('activity-1', request.user)).rejects.toBeInstanceOf(ForbiddenResponse)
+      expect(courseMemberService.hasWritePermission).toHaveBeenCalledWith('course-1', request.user)
     })
 
     it("devrait lever une ForbiddenResponse si aucune condition d'accès n'est remplie", async () => {
@@ -160,25 +287,11 @@ describe('ActivityService', () => {
       const activity = buildActivity({ creatorId: 'someone-else' })
       qb.getOne.mockResolvedValue(activity)
       repository.createQueryBuilder.mockReturnValue(qb)
-      activityMemberService.isPrivateMember.mockResolvedValue(false)
       activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
       activityMemberService.isMember.mockResolvedValue(false)
       activityGroupService.numberOfGroups.mockResolvedValue(0)
 
       await expect(service.findByIdForUser('activity-1', request.user)).rejects.toBeInstanceOf(ForbiddenResponse)
-    })
-
-    it('devrait autoriser un membre privé', async () => {
-      const qb = mockSelectQueryBuilder<ActivityEntity>()
-      const activity = buildActivity({ creatorId: 'someone-else' })
-      qb.getOne.mockResolvedValue(activity)
-      repository.createQueryBuilder.mockReturnValue(qb)
-      activityMemberService.isPrivateMember.mockResolvedValue(true)
-      activityGroupService.isUserInActivityGroup.mockResolvedValue(false)
-      activityMemberService.isMember.mockResolvedValue(false)
-      activityGroupService.numberOfGroups.mockResolvedValue(0)
-
-      await expect(service.findByIdForUser('activity-1', request.user)).resolves.toBe(activity)
     })
   })
 
@@ -188,7 +301,7 @@ describe('ActivityService', () => {
       qb.getOne.mockResolvedValue(null)
       repository.createQueryBuilder.mockReturnValue(qb)
 
-      await expect((await service.findByActivityId('activity-1')).isEmpty()).toBe(true)
+      expect((await service.findByActivityId('activity-1')).isEmpty()).toBe(true)
     })
 
     it('devrait mettre à jour les dates et colonnes virtuelles si trouvé', async () => {
@@ -244,72 +357,195 @@ describe('ActivityService', () => {
     })
   })
 
+  it('createActivities devrait accepter une liste vide sans interroger la base', async () => {
+    await expect(service.createActivities([])).resolves.toEqual([])
+    expect(repository.maximum).not.toHaveBeenCalled()
+    expect(repository.save).not.toHaveBeenCalled()
+  })
+
+  describe('updateActivitesOrder', () => {
+    it('devrait sauvegarder les ids avec leur index comme ordre', async () => {
+      const ids = [
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+        '33333333-3333-4333-8333-333333333333',
+      ]
+
+      const manager = {
+        find: jest.fn().mockResolvedValue(ids.map((id) => ({ id }))),
+        update: jest.fn().mockResolvedValue(undefined),
+      }
+
+      Object.assign(repository, {
+        manager: {
+          transaction: jest
+            .fn()
+            .mockImplementation(async (callback: (m: typeof manager) => Promise<void>) => callback(manager)),
+        },
+      })
+
+      await service.updateActivitesOrder('course-1', ids)
+
+      expect(manager.find).toHaveBeenCalledWith(
+        ActivityEntity,
+        expect.objectContaining({
+          where: {
+            courseId: 'course-1',
+            id: In(ids),
+          },
+        })
+      )
+
+      expect(manager.update).toHaveBeenCalledTimes(3)
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        1,
+        ActivityEntity,
+        { id: ids[0], courseId: 'course-1' },
+        { order: 0 }
+      )
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        2,
+        ActivityEntity,
+        { id: ids[1], courseId: 'course-1' },
+        { order: 1 }
+      )
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        3,
+        ActivityEntity,
+        { id: ids[2], courseId: 'course-1' },
+        { order: 2 }
+      )
+    })
+
+    it("devrait ignorer les IDs invalides ou d'un autre cours et ne mettre à jour que ceux du cours", async () => {
+      const validOwnedId = '11111111-1111-4111-8111-111111111111'
+      const validOtherCourseId = '22222222-2222-4222-8222-222222222222'
+      const invalidId = 'not-a-uuid'
+
+      const manager = {
+        find: jest.fn().mockResolvedValue([{ id: validOwnedId }]),
+        update: jest.fn().mockResolvedValue(undefined),
+      }
+      Object.assign(repository, {
+        manager: {
+          transaction: jest.fn().mockImplementation(async (cb) => cb(manager)),
+        },
+      })
+      await expect(
+        service.updateActivitesOrder('course-1', [validOwnedId, validOtherCourseId, invalidId])
+      ).resolves.toBeUndefined()
+
+      expect(manager.find).toHaveBeenCalledWith(
+        ActivityEntity,
+        expect.objectContaining({
+          where: { courseId: 'course-1', id: In([validOwnedId, validOtherCourseId]) },
+        })
+      )
+      expect(manager.update).toHaveBeenCalledTimes(1)
+      expect(manager.update).toHaveBeenCalledWith(
+        ActivityEntity,
+        { id: validOwnedId, courseId: 'course-1' },
+        { order: 0 }
+      )
+    })
+  })
+
   describe('update', () => {
+    const where = { id: 'activity-1', courseId: 'course-1' }
+
     it("devrait lever une NotFoundResponse si l'activité n'existe pas", async () => {
       repository.findOne.mockResolvedValue(null)
 
       await expect(service.update('course-1', 'activity-1', {})).rejects.toBeInstanceOf(NotFoundResponse)
+      expect(repository.update).not.toHaveBeenCalled()
     })
 
-    it('devrait appeler le guard avant la sauvegarde', async () => {
+    it("devrait appeler le guard avant l'écriture", async () => {
       const activity = buildActivity()
       repository.findOne.mockResolvedValue(activity)
-      repository.save.mockResolvedValue(activity)
-      const guard = jest.fn()
+      const guard = jest.fn().mockRejectedValue(new Error('refused'))
 
-      await service.update('course-1', 'activity-1', {}, guard)
+      await expect(service.update('course-1', 'activity-1', { graded: true }, guard)).rejects.toThrow('refused')
 
       expect(guard).toHaveBeenCalledWith(activity)
+      expect(repository.update).not.toHaveBeenCalled()
     })
 
-    it('devrait fusionner activitySettings dans source.variables.settings', async () => {
-      const activity = buildActivity({ source: { variables: {} } as never })
-      repository.findOne.mockResolvedValue(activity)
-      repository.save.mockImplementation(async (a) => a as ActivityEntity)
+    it('devrait écrire activitySettings dans source.variables.settings', async () => {
+      repository.findOne.mockResolvedValue(buildActivity({ source: { variables: {} } as never }))
 
       await service.update('course-1', 'activity-1', { activitySettings: { foo: 'bar' } as never })
 
-      expect(activity.source.variables.settings).toEqual({ foo: 'bar' })
+      expect(repository.update).toHaveBeenCalledWith(where, { source: { variables: { settings: { foo: 'bar' } } } })
     })
 
-    it('devrait retirer les colonnes virtuelles avant la sauvegarde', async () => {
-      const activity = buildActivity()
-      repository.findOne.mockResolvedValue(activity)
-      // Snapshot pris au moment de l'appel : l'objet est le même que celui muté ensuite par
-      // addVirtualColumns, donc l'inspecter après résolution de update() verrait déjà "state" réapparu.
-      let savedArg: Partial<ActivityEntity> | undefined
-      repository.save.mockImplementation(async (a) => {
-        savedArg = { ...(a as ActivityEntity) }
-        return a as ActivityEntity
+    it('devrait écrire les champs de UpdateActivity, hidden compris', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
+      const openAt = new Date('2026-01-05T08:00:00Z')
+
+      const result = await service.update('course-1', 'activity-1', {
+        openAt,
+        closeAt: null,
+        colorHue: 120,
+        hidden: true,
+        ignoreRestrictions: false,
+        code: 'ABC123',
+        graded: true,
       })
 
-      await service.update('course-1', 'activity-1', { code: 'ABC123' })
-
-      expect(savedArg?.code).toBe('ABC123')
-      expect(savedArg?.title).toBeUndefined()
-      expect(savedArg?.state).toBeUndefined()
+      expect(repository.update).toHaveBeenCalledWith(where, {
+        openAt,
+        closeAt: null,
+        colorHue: 120,
+        hidden: true,
+        ignoreRestrictions: false,
+        code: 'ABC123',
+        graded: true,
+      })
+      expect(result).toMatchObject({ id: 'activity-1', hidden: true, graded: true, code: 'ABC123' })
     })
 
-    it("devrait enregistrer qu'une activité est notée", async () => {
-      const activity = buildActivity()
-      repository.findOne.mockResolvedValue(activity)
-      repository.save.mockImplementation(async (a) => a as ActivityEntity)
+    it('devrait ignorer les champs que UpdateActivity ne déclare pas', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
 
-      await service.update('course-1', 'activity-1', { graded: true })
+      await service.update('course-1', 'activity-1', {
+        graded: true,
+        id: 'spoofed',
+        courseId: 'course-2',
+        creatorId: 'spoofed',
+        sectionId: 'section-of-course-2',
+        restrictions: [{ restriction: [] }],
+        source: { variables: {} },
+        isChallenge: true,
+        order: 0,
+        createdAt: new Date(0),
+        title: 'virtual',
+      } as never)
 
-      expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ graded: true }))
+      expect(repository.update).toHaveBeenCalledWith(where, { graded: true })
+    })
+
+    it('ne devrait rien écrire quand le corps ne nomme aucun champ modifiable', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
+
+      const result = await service.update('course-1', 'activity-1', { sectionId: 'x' } as never)
+
+      expect(repository.update).not.toHaveBeenCalled()
+      expect(result).toMatchObject({ id: 'activity-1' })
     })
   })
 
   describe('updateRestrictions', () => {
-    it('devrait déléguer à update avec les restrictions', async () => {
-      const activity = buildActivity()
-      repository.findOne.mockResolvedValue(activity)
-      repository.save.mockResolvedValue(activity)
+    it('devrait écrire les restrictions', async () => {
+      repository.findOne.mockResolvedValue(buildActivity())
+      const restrictions = [{ restriction: [{ type: 'Others', config: { enabled: true } }] }] as never
 
-      await service.updateRestrictions('course-1', 'activity-1', [])
+      await service.updateRestrictions('course-1', 'activity-1', restrictions)
 
-      expect(repository.save).toHaveBeenCalled()
+      expect(repository.update).toHaveBeenCalledWith({ id: 'activity-1', courseId: 'course-1' }, { restrictions })
     })
   })
 
@@ -370,7 +606,19 @@ describe('ActivityService', () => {
     })
 
     beforeEach(() => {
-      Object.assign(repository, { manager: { query: jest.fn().mockResolvedValue([]) } })
+      const manager = {
+        find: jest.fn().mockResolvedValue([]),
+        update: jest.fn().mockResolvedValue(undefined),
+      }
+
+      Object.assign(repository, {
+        manager: {
+          transaction: jest
+            .fn()
+            .mockImplementation(async (callback: (m: typeof manager) => Promise<void>) => callback(manager)),
+          query: jest.fn().mockResolvedValue([]),
+        },
+      })
       repository.findOne.mockResolvedValue(
         buildActivity({ source: { resource: 'res-1', variables: variables('avant') } as never })
       )
@@ -492,20 +740,48 @@ describe('ActivityService', () => {
   })
 
   describe('fromInput', () => {
-    it('devrait assigner directement les champs sans resourceId', async () => {
-      const result = await service.fromInput({ courseId: 'course-1' } as never)
+    it('devrait ignorer les champs contrôlés par la route et ne pas muter le DTO', async () => {
+      const input = { id: 'spoofed-id', courseId: 'spoofed-course', creatorId: 'spoofed-creator' }
+      const result = await service.fromInput(input as never)
 
-      expect(result.courseId).toBe('course-1')
+      expect(result.id).toBeUndefined()
+      expect(result.courseId).toBeUndefined()
+      expect(result.creatorId).toBeUndefined()
+      expect(input).toEqual({
+        id: 'spoofed-id',
+        courseId: 'spoofed-course',
+        creatorId: 'spoofed-creator',
+      })
       expect(fileService.compile).not.toHaveBeenCalled()
+    })
+
+    it('devrait ne garder que sectionId, openAt, closeAt et isChallenge pour une création', async () => {
+      const openAt = new Date('2026-01-05T08:00:00Z')
+
+      const result = await service.fromInput({
+        sectionId: 'section-1',
+        openAt,
+        isChallenge: true,
+        order: 0,
+        hidden: true,
+        graded: true,
+        code: 'ABC123',
+        restrictions: [{ restriction: [] }],
+        source: { variables: { title: 'spoofed' } },
+      } as never)
+
+      expect({ ...result }).toEqual({ sectionId: 'section-1', openAt, isChallenge: true })
     })
 
     it('devrait compiler la source et retirer resourceId/resourceVersion pour une création', async () => {
       fileService.compile.mockResolvedValue({ source: { variables: {} } } as never)
 
-      const result = await service.fromInput({ resourceId: 'res-1', resourceVersion: 'v1' } as never)
+      const input = { resourceId: 'res-1', resourceVersion: 'v1' }
+      const result = await service.fromInput(input as never)
 
       expect(fileService.compile).toHaveBeenCalledWith({ resourceId: 'res-1', version: 'v1' })
       expect((result as unknown as { resourceId?: string }).resourceId).toBeUndefined()
+      expect(input).toEqual({ resourceId: 'res-1', resourceVersion: 'v1' })
     })
 
     it("devrait lever une NotFoundResponse avec le titre si l'activité liée à resourceId existe déjà", async () => {
