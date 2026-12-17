@@ -32,7 +32,9 @@ cost of its weight.
   history of MOLfiles (`molecule-editor.history.ts`) and takes over these two buttons: a capture listener on the
   stage finds them by position (`TOOLBAR` in the component, the grid of OpenChemLib 9.26: 2 columns of 17
   buttons of 21 px after a 2 px margin), stops their press before the editor and runs the undo or the restart
-  on click. Check that grid when upgrading the library. Ctrl+Z and Ctrl+Y are caught the same way. The editor
+  on click. The version is pinned exactly in `package.json` so that an upgrade is a deliberate change: Dependabot
+  proposes each release, and its pull request is the moment to check that grid in a browser, since the specs use a
+  fake editor and cannot see it. Ctrl+Z and Ctrl+Y are caught the same way. The editor
   fires one change per gesture, so each action is one step.
 - The editor writes its labels in English, such as "this enantiomer" under a chiral molecule, with no
   option to translate them.
