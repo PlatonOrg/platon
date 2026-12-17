@@ -1,5 +1,4 @@
 import type { Molecule } from 'openchemlib'
-import type { OpenChemLib } from './molecule-editor.loader'
 
 /** What the component writes in its state for a molecule. */
 export interface MoleculeDescription {
@@ -16,35 +15,6 @@ export interface MoleculeDescription {
 }
 
 export const EMPTY_DESCRIPTION: MoleculeDescription = { molfile: '', smiles: '', idcode: '', formula: '', atoms: 0 }
-
-/** A MOLfile spans several lines and ends with `M  END`; a SMILES is a single word. */
-export function isMolfile(text: string): boolean {
-  return /\r?\n/.test(text.trim()) || /M {2}END/.test(text)
-}
-
-/**
- * Reads a molecule written in SMILES or in MOLfile.
- * @returns the molecule, or `undefined` for an empty text.
- * @throws an `Error` with a French message when the text is not a molecule.
- */
-export function parseMolecule(ocl: OpenChemLib, text: string): Molecule | undefined {
-  if (!text.trim()) return undefined
-  if (isMolfile(text)) {
-    if (!/M {2}END/.test(text)) {
-      throw new Error('Le MOLfile est incomplet : la ligne « M  END » manque.')
-    }
-    try {
-      return ocl.Molecule.fromMolfile(text)
-    } catch {
-      throw new Error("Le MOLfile n'a pas pu être lu.")
-    }
-  }
-  try {
-    return ocl.Molecule.fromSmiles(text.trim())
-  } catch {
-    throw new Error(`Le SMILES « ${text.trim()} » n'est pas valide.`)
-  }
-}
 
 /** Describes `molecule` in the formats a grader compares; an empty molecule gives empty strings. */
 export function describeMolecule(molecule: Molecule | undefined): MoleculeDescription {

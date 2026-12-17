@@ -1,0 +1,61 @@
+# Une molécule tirée au hasard, montrée en 3D sans son nom : l'élève la dessine avec wc-molecule-editor
+sandbox = "python"
+
+title = "Dessiner la molécule vue en 3D"
+
+vue = :wc-mol-viewer
+vue.style = "stick"
+
+molecule = :wc-molecule-editor
+molecule.showFormula = false
+
+builder == #!lang=py
+import random
+
+# nom, SMILES, idcode OpenChemLib ; les idcodes se lisent dans l'état de wc-molecule-editor
+# après avoir dessiné la molécule dans son playground
+MOLECULES = [
+    ("l'éthanol", "CCO", "eMHAIh@"),
+    ("l'acide éthanoïque", "CC(=O)O", "gC``@dfZ@@"),
+    ("la propanone", "CC(C)=O", "gCa@@dsP@"),
+    ("le cyclohexane", "C1CCCCC1", "gFp@DiTvjh@"),
+]
+
+# seed est fourni par PLaTon : le tirage est le même pour un même élève
+random.seed(seed)
+nom, smiles, idcode = random.choice(MOLECULES)
+vue["value"] = smiles
+==
+
+statement ==
+Faites tourner cette molécule en la faisant glisser. Les carbones sont gris, les oxygènes rouges et les
+hydrogènes blancs.
+
+{{ vue }}
+
+Dessinez-la ci-dessous. Les hydrogènes portés par les carbones et l'oxygène sont implicites : inutile de
+les dessiner.
+==
+
+form ==
+{{ molecule }}
+==
+
+grader == #!lang=py
+if not molecule.get("idcode"):
+    grade = -2  # une note négative ne compte pas la soumission comme une tentative
+    feedback = {"type": "warning", "content": "Dessinez une molécule avant de valider."}
+elif molecule.get("idcode") == idcode:
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo, c'est " + nom + "."}
+else:
+    grade = 0
+    feedback = {
+        "type": "error",
+        "content": "Ce n'est pas la molécule montrée : comptez les atomes de carbone et d'oxygène, puis les liaisons doubles.",
+    }
+==
+
+solution ==
+C'était {{ nom }}.
+==

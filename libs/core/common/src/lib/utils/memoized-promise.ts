@@ -1,6 +1,15 @@
+export interface MemoizedPromiseOptions {
+  /**
+   * Forgets a failure, so that the next call runs the operation again: for a download that a network error can
+   * interrupt. By default every call gets the failure of the first run.
+   */
+  retryOnError?: boolean
+}
+
 /**
  * Represents a memoized promise that caches the result of an asynchronous operation.
  * The promise is executed only once and subsequent calls return the cached result.
+ * Concurrent calls share the run in progress.
  * @example
  * ```ts
  * const memoizedPromise = new MemoizedPromise(() => fetch('https://example.com/data'))
@@ -9,16 +18,15 @@
  * @template T - The type of the result returned by the asynchronous operation.
  */
 export class MemoizedPromise<T> {
-  private promise: Promise<void> | undefined
-  private result!: T
-  private error: Error | undefined
+  private promise: Promise<T> | undefined
 
   /**
    * Creates a new instance of the MemoizedPromise class.
    *
    * @param executor - A function that returns a promise representing the asynchronous operation.
+   * @param options - How a failure is kept.
    */
-  constructor(private readonly executor: () => Promise<T>) {}
+  constructor(private readonly executor: () => Promise<T>, private readonly options: MemoizedPromiseOptions = {}) {}
 
   /**
    * Executes the asynchronous operation and returns the result.
@@ -27,24 +35,17 @@ export class MemoizedPromise<T> {
    * @returns A promise that resolves to the result of the asynchronous operation.
    * @throws If the asynchronous operation throws an error.
    */
-  async execute(): Promise<T> {
+  execute(): Promise<T> {
     if (!this.promise) {
-      this.promise = (async () => {
-        try {
-          this.result = await this.executor()
-        } catch (error) {
-          this.error = error as Error
-        }
-      })()
+      // async turns an executor that throws before returning its promise into a rejection
+      const run = (async () => this.executor())()
+      this.promise = this.options.retryOnError
+        ? run.catch((error) => {
+            this.promise = undefined
+            throw error
+          })
+        : run
     }
-
-    // Wait for the promise to resolve or reject
-    await this.promise
-
-    if (this.error) {
-      throw this.error
-    }
-
-    return this.result
+    return this.promise
   }
 }

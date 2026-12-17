@@ -44,6 +44,11 @@
             "output": "/assets/vendors/@ant-design/assets/"
           },
           {
+            "glob": "resources.json",
+            "input": "./node_modules/openchemlib/dist",
+            "output": "/assets/vendors/openchemlib/"
+          },
+          {
             "glob": "**/*",
             "input": "./node_modules/@cisstech/nge/assets/monaco",
             "output": "./assets/vendors/nge/monaco/"

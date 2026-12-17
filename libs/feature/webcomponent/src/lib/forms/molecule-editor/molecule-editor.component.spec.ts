@@ -4,9 +4,12 @@ import * as OCL from 'openchemlib'
 import type { CanvasEditorOptions, Molecule, OnChangeListenerCallback } from 'openchemlib'
 import type { MoleculeEditorState } from './molecule-editor'
 import { MoleculeEditorComponent } from './molecule-editor.component'
-import { loadOpenChemLib } from './molecule-editor.loader'
+import { loadOpenChemLib } from '../../shared/chemistry/openchemlib'
 
-jest.mock('./molecule-editor.loader', () => ({ loadOpenChemLib: jest.fn() }))
+jest.mock('../../shared/chemistry/openchemlib', () => ({
+  ...jest.requireActual('../../shared/chemistry/openchemlib'),
+  loadOpenChemLib: jest.fn(),
+}))
 
 /** `wc-base` (the state editor of the debug mode) is not useful here and depends on Monaco. */
 @Component({ selector: 'wc-base', template: '' })

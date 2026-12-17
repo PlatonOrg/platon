@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+.mol-viewer {
+  margin: 0;
+}
+
+.canvas {
+  // 3Dmol places its canvas in this box and follows its size
+  position: relative;
+  width: 100%;
+  min-height: 160px;
+  overflow: hidden;
+  border: 2px solid var(--brand-border-color, #d9d9d9);
+  border-radius: 8px;
+  // the view of 3Dmol is transparent: the background follows the theme
+  background-color: var(--brand-background-components);
+  touch-action: none;
+}
+
+.status {
+  margin: 0.5rem 0 0;
+  color: var(--brand-text-secondary);
+
+  &.error {
+    color: var(--brand-color-error, #d32f2f);
+  }
+}
+
+figcaption {
+  margin: 0.5rem 0 0;
+  color: var(--brand-text-secondary);
+  text-align: center;
+}

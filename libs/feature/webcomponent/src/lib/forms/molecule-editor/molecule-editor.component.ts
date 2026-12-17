@@ -18,13 +18,12 @@ import { WebComponent, WebComponentHooks } from '../../web-component'
 import { WebComponentChangeDetectorService } from '../../web-component-change-detector.service'
 import { MoleculeEditorComponentDefinition, type MoleculeEditorState } from './molecule-editor'
 import { MoleculeHistory } from './molecule-editor.history'
-import { loadOpenChemLib, type OpenChemLib } from './molecule-editor.loader'
+import { loadOpenChemLib, parseMolecule, type OpenChemLib } from '../../shared/chemistry/openchemlib'
 import {
   describeMolecule,
   formulaParts,
   FormulaPart,
   MoleculeDescription,
-  parseMolecule,
   moleculeLabel,
 } from './molecule-editor.utils'
 

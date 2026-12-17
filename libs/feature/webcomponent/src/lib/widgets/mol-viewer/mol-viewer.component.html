@@ -1,0 +1,19 @@
+<figure class="mol-viewer">
+  <div
+    #canvas
+    class="canvas"
+    role="img"
+    [style.height]="height"
+    [attr.aria-label]="state.label ? 'Modèle 3D : ' + state.label : 'Modèle 3D d’une molécule'"
+    [attr.aria-busy]="loading"
+  ></div>
+
+  @if (error) {
+  <p class="status error" role="alert">{{ error }}</p>
+  } @else if (loading) {
+  <p class="status">Chargement de la vue 3D…</p>
+  } @if (state.label) {
+  <figcaption>{{ state.label }}</figcaption>
+  }
+</figure>
+<wc-base [(state)]="state"></wc-base>

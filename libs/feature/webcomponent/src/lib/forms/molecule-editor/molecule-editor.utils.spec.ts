@@ -1,12 +1,5 @@
 import * as OCL from 'openchemlib'
-import {
-  describeMolecule,
-  EMPTY_DESCRIPTION,
-  formulaParts,
-  isMolfile,
-  moleculeLabel,
-  parseMolecule,
-} from './molecule-editor.utils'
+import { describeMolecule, EMPTY_DESCRIPTION, formulaParts, moleculeLabel } from './molecule-editor.utils'
 
 const ETHANOL_MOLFILE = `
   manual
@@ -21,38 +14,6 @@ M  END
 `
 
 describe('molecule editor helpers', () => {
-  describe('isMolfile', () => {
-    it('tells a MOLfile from a SMILES', () => {
-      expect(isMolfile(ETHANOL_MOLFILE)).toBe(true)
-      expect(isMolfile('CCO')).toBe(false)
-      expect(isMolfile('  CC(=O)[O-]  ')).toBe(false)
-    })
-  })
-
-  describe('parseMolecule', () => {
-    it('reads nothing from an empty text', () => {
-      expect(parseMolecule(OCL, '   ')).toBeUndefined()
-    })
-
-    it('reads a SMILES', () => {
-      expect(parseMolecule(OCL, ' OCC ')?.toIsomericSmiles()).toBe('CCO')
-    })
-
-    it('reads a MOLfile', () => {
-      expect(parseMolecule(OCL, ETHANOL_MOLFILE)?.toIsomericSmiles()).toBe('CCO')
-    })
-
-    it('explains an invalid SMILES in French', () => {
-      expect(() => parseMolecule(OCL, 'Xyz')).toThrow("Le SMILES « Xyz » n'est pas valide.")
-    })
-
-    it('refuses a MOLfile without its end line', () => {
-      expect(() => parseMolecule(OCL, ETHANOL_MOLFILE.replace('M  END', ''))).toThrow(
-        'Le MOLfile est incomplet : la ligne « M  END » manque.'
-      )
-    })
-  })
-
   describe('describeMolecule', () => {
     it('describes nothing for an empty drawing', () => {
       expect(describeMolecule(undefined)).toEqual(EMPTY_DESCRIPTION)
