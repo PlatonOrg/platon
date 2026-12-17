@@ -39,7 +39,7 @@ Deux façons de comparer la molécule de l'élève à la molécule attendue :
 
 Comparer `formula` avant de conclure permet un retour utile : même formule brute mais pas le même idcode, c'est un isomère. L'exemple « Dessiner une molécule » en bas de page fait les deux en Python.
 
-Les formes canoniques sont calculées dans le navigateur, comme toute réponse : un élève qui modifierait l'état à la main n'obtiendrait que ce qu'il aurait obtenu en dessinant.
+Comme toute réponse, ces formes sont calculées dans le navigateur : un élève qui modifie l'état à la main peut les rendre incohérentes entre elles, par exemple un `idcode` qui ne correspond pas au MOLfile de `value`. Un grader qui veut s'en prémunir lit `value` avec RDKit et compare le SMILES canonique qu'il en tire.
 
 ### Molécule de départ et correction
 
