@@ -56,6 +56,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon'
 import { NzPageHeaderModule } from 'ng-zorro-antd/page-header'
 import { NzTagModule } from 'ng-zorro-antd/tag'
 import { firstValueFrom } from 'rxjs'
+import { NewExerciseService } from '@platon/feature/builder/browser'
 import { UserCharterComponent } from '../../../widgets/toolbar/user-charter/user-charter.component'
 
 type TemplateSource = {
@@ -105,6 +106,7 @@ export class ResourceCreatePage implements OnInit {
   private readonly resourceService = inject(ResourceService)
   private readonly userService = inject(UserService)
   private readonly changeDetectorRef = inject(ChangeDetectorRef)
+  private readonly newExerciseService = inject(NewExerciseService)
 
   protected type!: ResourceTypes
   protected parentId?: string
@@ -235,6 +237,7 @@ export class ResourceCreatePage implements OnInit {
         })
       )
       if (resource.type === 'EXERCISE' && resource.templateId) {
+        this.newExerciseService.markCreated(resource.id)
         await this.router.navigate(['/builder', resource.id], { replaceUrl: true })
       } else {
         if (resource.type === 'EXERCISE' || resource.type === 'ACTIVITY') {

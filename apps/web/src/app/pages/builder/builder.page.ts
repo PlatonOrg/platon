@@ -1,4 +1,12 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core'
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core'
 import { HttpClient, HttpErrorResponse } from '@angular/common/http'
 import { ActivatedRoute, Router } from '@angular/router'
 import { MatCardModule } from '@angular/material/card'
@@ -27,6 +35,7 @@ import {
   AIPromptModalData,
   BuilderIFrameComponent,
   BuilderService,
+  NewExerciseService,
   isExerciseBuilderDefaultName,
 } from '@platon/feature/builder/browser'
 import { UiErrorComponent, UiModalIFrameComponent } from '@platon/shared/ui'
@@ -75,7 +84,7 @@ type MainViewMode = 'input' | 'setting' | 'history'
     '(document:mouseup)': 'onMouseUp()',
   },
 })
-export class BuilderPage implements OnInit {
+export class BuilderPage implements OnInit, OnDestroy {
   private readonly router = inject(Router)
   private readonly activatedRoute = inject(ActivatedRoute)
   private readonly resourceService = inject(ResourceService)
@@ -88,6 +97,7 @@ export class BuilderPage implements OnInit {
   private readonly builderService = inject(BuilderService)
   private readonly modal = inject(NzModalService)
   private readonly inputFileService = inject(InputFileService)
+  private readonly newExerciseService = inject(NewExerciseService)
 
   protected readonly resource = signal<Resource | undefined>(undefined)
   protected readonly isTemplateCreator = signal(false)
@@ -125,6 +135,14 @@ export class BuilderPage implements OnInit {
   protected readonly previewSessionId = uuidv4()
 
   private resourceId: string | null = null
+
+  /**
+   * Whether the exercise is deleted once the builder is really left: an exercise just created from a
+   * template and never saved, or one the person chose to delete when leaving. Read in ngOnDestroy and
+   * never in the guard, since a navigation the guard let through can still be cancelled and leave the
+   * builder open on its exercise.
+   */
+  private deleteOnLeave = false
 
   protected readonly settingItems: SettingItem[] = [
     { id: 'save', label: 'Option sauvegarde', icon: 'save', type: 'save' },
@@ -212,6 +230,7 @@ export class BuilderPage implements OnInit {
   async ngOnInit(): Promise<void> {
     try {
       this.resourceId = this.activatedRoute.snapshot.paramMap.get('id')
+      this.deleteOnLeave = !!this.resourceId && this.newExerciseService.takeCreated(this.resourceId)
       const version = this.activatedRoute.snapshot.queryParamMap.get('version') || 'latest'
       if (!this.resourceId) {
         throw new HttpErrorResponse({
@@ -327,6 +346,7 @@ export class BuilderPage implements OnInit {
       }
 
       this.hasUnsavedChanges.set(false)
+      this.deleteOnLeave = false
       await this.inputFileService.save()
       this.dialogService.success('Sauvegardé avec succès')
       if (this.resourceId) {
@@ -392,6 +412,7 @@ export class BuilderPage implements OnInit {
   }
 
   protected async onResourceUpdated(updatedResource: Resource): Promise<void> {
+    this.deleteOnLeave = false
     this.resource.set(updatedResource)
     this.title.setTitle(updatedResource.name)
     this.isFirstSave.set(false)
@@ -425,6 +446,8 @@ export class BuilderPage implements OnInit {
 
   protected async onPageShow(event: PageTransitionEvent): Promise<void> {
     if (!event.persisted) return
+    // The page was left by a full load (the editor) and the exercise may have been changed there
+    this.deleteOnLeave = false
     const resource = this.resource()
     if (!resource) return
     const version = this.activatedRoute.snapshot.queryParamMap.get('version') || 'latest'
@@ -489,6 +512,7 @@ export class BuilderPage implements OnInit {
 
     try {
       const updatedResource = await firstValueFrom(this.resourceService.update(resource.id, { name: newName }))
+      this.deleteOnLeave = false
       this.resource.set(updatedResource)
       this.title.setTitle(newName)
       this.isEditingTitle.set(false)
@@ -658,31 +682,29 @@ export class BuilderPage implements OnInit {
   }
 
   async canDeactivate(): Promise<boolean> {
-    if (this.hasUnsavedChanges()) {
-      const action = await this.confirmUnsavedChanges()
-      if (action === 'cancel') return false
-      if (action === 'save') {
-        const resource = this.resource()
-        // Leaving after a failed save would discard the edits
-        if (resource && !(await this.persistOverrides(resource, false))) return false
-      }
-      if (action === 'destroy') await this.deleteResource()
-    }
+    if (!this.hasUnsavedChanges()) return true
 
+    const action = await this.confirmUnsavedChanges()
+    if (action === 'cancel') return false
+    if (action === 'save') {
+      const resource = this.resource()
+      // Leaving after a failed save would discard the edits
+      return !resource || this.persistOverrides(resource, false)
+    }
+    if (action === 'destroy') this.deleteOnLeave = true
+    return true
+  }
+
+  ngOnDestroy(): void {
     if (this.debounceTimeout) {
       clearTimeout(this.debounceTimeout)
     }
-    this.hasUnsavedChanges.set(false)
-
-    if (this.previewSessionId) {
-      firstValueFrom(this.storageService.remove(getPreviewOverridesStorageKey(this.previewSessionId))).catch(
-        console.error
-      )
+    firstValueFrom(this.storageService.remove(getPreviewOverridesStorageKey(this.previewSessionId))).catch(
+      console.error
+    )
+    if (this.deleteOnLeave && this.resource()) {
+      this.deleteResource().catch(console.error)
     }
-    if (this.resource()?.createdAt && this.resource()?.updatedAt) {
-      if (this.resource()?.createdAt.getTime() === this.resource()?.updatedAt.getTime()) await this.deleteResource()
-    }
-    return true
   }
 
   protected trackInput(_: number, input: PleInput): string {

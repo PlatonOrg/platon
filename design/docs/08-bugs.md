@@ -561,14 +561,32 @@ already been destroyed` dans la console.
   l'instant présent : si on ouvre son builder par l'adresse `/builder/<id>` et qu'on le quitte
   sans rien changer, la copie, qui contient pourtant tout l'exercice, est supprimée. L'original
   n'est pas touché.
+  Plus grave, un enseignant parti d'un modèle peut rester sur le builder d'un exercice déjà
+  supprimé : chaque enregistrement échoue alors en 404 « Resource not found » (« Erreur lors de la
+  sauvegarde des informations »), et seul un rechargement le sort de là, sur la page 404. Reproduit
+  en local : modèle depuis le tableau de bord, puis Précédent et Suivant à 300 ms d'écart (un
+  balayage aller-retour du trackpad sur Mac), sans avoir encore enregistré. Le premier clic sur
+  « Sauvegarder » n'enregistre rien (il ouvre « Option sauvegarde »), ce qui prolonge la période où
+  l'exercice est supprimable.
 - **Cause** : « jamais enregistrée » est déduit d'une égalité de dates à la milliseconde, pas d'un
   état explicite. La duplication appelle `new Date()` deux fois : les deux dates peuvent différer
-  d'une milliseconde, et deux copies ne se comportent alors pas de la même façon.
+  d'une milliseconde, et deux copies ne se comportent alors pas de la même façon. Et la garde
+  `canDeactivate` supprime l'exercice elle-même, avant la fin de la navigation : si une seconde
+  navigation annule la première pendant la suppression (une demi-seconde en local), le builder
+  reste affiché sur un exercice qui n'existe plus.
 - **Où** : `canDeactivate` dans `apps/web/src/app/pages/builder/builder.page.ts` ;
   `duplicateResource` dans `libs/feature/resource/server/src/lib/resource.controller.ts`
-- **Exposition** : faible. L'application n'ouvre le builder qu'une fois, juste après la création
-  d'un exercice depuis un modèle (`create.page.ts`) ; « Dupliquer » mène à la page de la
-  ressource. Il faut ouvrir l'adresse du builder à la main.
+- **Exposition** : forte pour tout exercice créé depuis un modèle et pas encore enregistré : un
+  aller-retour dans l'historique suffit. Elle était jugée faible tant que seul le cas de la copie
+  ouverte par son adresse était connu.
+- **Correction** : piste 1, l'indicateur gardé en mémoire et non dans l'adresse. La galerie des
+  modèles et `create.page.ts` marquent l'exercice créé (`NewExerciseService` de
+  `@platon/feature/builder/browser`) juste avant d'ouvrir le builder, qui consomme la marque. Il
+  ne supprime à la sortie qu'un exercice ainsi marqué et jamais enregistré ni renommé, ou celui
+  pour lequel on a choisi « Quitter et supprimer », et seulement dans `ngOnDestroy`, une fois la
+  navigation aboutie. Un rechargement ou un retour par l'historique ne porte pas la marque :
+  l'exercice n'est plus supprimé. La piste 3 reste à faire pour la cohérence des dates des
+  copies, qui ne décident plus rien dans le builder.
 - **Piste** :
   1. Sans migration : faire porter l'état par la navigation. `create.page.ts` ouvre le builder
      avec un indicateur explicite (par exemple `queryParams: { nouveau: 1 }`), et le builder ne

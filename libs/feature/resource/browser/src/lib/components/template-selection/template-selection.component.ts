@@ -12,7 +12,7 @@ import { firstValueFrom } from 'rxjs'
 import { ResourceService } from '../../api/resource.service'
 import { TemplateCardComponent } from '../template-card/template-card.component'
 import { User } from '@platon/core/common'
-import { createExerciseBuilderDefaultName } from '@platon/feature/builder/browser'
+import { createExerciseBuilderDefaultName, NewExerciseService } from '@platon/feature/builder/browser'
 
 @Component({
   selector: 'resource-template-selection',
@@ -36,6 +36,7 @@ export class TemplateSelectionComponent implements OnInit {
   private readonly authService = inject(AuthService)
   private readonly dialogService = inject(DialogService)
   private readonly changeDetectorRef = inject(ChangeDetectorRef)
+  private readonly newExerciseService = inject(NewExerciseService)
 
   private user?: User
 
@@ -89,6 +90,7 @@ export class TemplateSelectionComponent implements OnInit {
           topics: [],
         })
       )
+      this.newExerciseService.markCreated(resource.id)
       await this.router.navigate(['/builder', resource.id])
     } catch (_error) {
       this.dialogService.error('Une erreur est survenue lors de la création de la ressource')

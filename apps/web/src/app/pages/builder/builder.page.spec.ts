@@ -12,11 +12,10 @@ import { of, throwError } from 'rxjs'
 import { NzDialogService, StorageService } from '@platon/core/browser'
 import { InputFileService, ResourceFileService, ResourceService } from '@platon/feature/resource/browser'
 import { Resource } from '@platon/feature/resource/common'
-import { BuilderService } from '@platon/feature/builder/browser'
+import { BuilderService, NewExerciseService } from '@platon/feature/builder/browser'
 import { PleInput } from '@platon/feature/compiler'
 
 import { BuilderPage } from './builder.page'
-import { WritableSignal } from '@angular/core'
 
 // BuilderPage importe (directement ou via un enfant standalone qu'il importe) un module ng-zorro
 // qui fournit lui-même NzModalService dans ses `providers`, ce qui masque tout override de
@@ -107,7 +106,8 @@ function createMocks(
 
 async function createComponent(
   mocks: Mocks,
-  route: { id?: string | null; version?: string | null } = {}
+  route: { id?: string | null; version?: string | null } = {},
+  options: { justCreated?: boolean } = {}
 ): Promise<{ fixture: ComponentFixture<BuilderPage>; component: BuilderPage }> {
   const resourceId = route.id === undefined ? 'resource-id' : route.id
   activeMocks = mocks
@@ -136,6 +136,9 @@ async function createComponent(
       },
     ],
   }).compileComponents()
+
+  // Ce que font la galerie des modèles et la page de création juste avant d'ouvrir le builder.
+  if (options.justCreated && resourceId) TestBed.inject(NewExerciseService).markCreated(resourceId)
 
   const fixture = TestBed.createComponent(BuilderPage)
   const component = fixture.componentInstance
@@ -382,11 +385,19 @@ describe('BuilderPage', () => {
   })
 
   describe('canDeactivate', () => {
-    const init = async () => {
-      const resource = baseResource({ name: 'Mon super exercice', status: 'PUBLISHED' })
+    // Deux dates égales : l'état d'une ressource que rien n'a encore modifiée, ou d'une copie.
+    const sameDate = new Date('2026-12-17T14:34:00Z')
+
+    const init = async (options: { justCreated?: boolean } = {}) => {
+      const resource = baseResource({
+        name: 'Mon super exercice',
+        status: 'PUBLISHED',
+        createdAt: sameDate,
+        updatedAt: sameDate,
+      })
       const mocks = createMocks(resource)
-      const { component } = await createComponent(mocks)
-      return { component, mocks }
+      const { fixture, component } = await createComponent(mocks, {}, options)
+      return { fixture, component, mocks }
     }
 
     const clickButton = (mocks: Mocks, label: string) => {
@@ -399,26 +410,61 @@ describe('BuilderPage', () => {
       })
     }
 
-    it("supprime automatiquement la ressource si aucune sauvegarde n'a été faite", async () => {
-      // Si, après la création d'un exercice, l'utilisateur quitte sans avoir sauvegardé, la ressource est supprimée.
-      // Sauvegarder doit mettre à jour le champ updatedAt de la ressource.
-      const { component, mocks } = await init()
-      const date = new Date()
-      const currentResource = component['resource'] as WritableSignal<Resource | undefined>
-      currentResource.set({ ...currentResource()!, createdAt: date, updatedAt: date })
+    it('supprime un exercice tout juste créé et jamais enregistré, une fois le builder quitté', async () => {
+      const { fixture, component, mocks } = await init({ justCreated: true })
 
       await expect(component.canDeactivate()).resolves.toBe(true)
-      expect(mocks.resourceService.delete).toHaveBeenCalled()
+      fixture.destroy()
+
+      expect(mocks.resourceService.delete).toHaveBeenCalledWith(expect.objectContaining({ id: 'resource-id' }))
     })
 
-    it('ne supprime pas la ressource si la date de modification est différende de la date de création', async () => {
-      const { component, mocks } = await init()
-      const creation = new Date('2026-09-21T08:49:00Z')
-      const update = new Date('2026-09-23T09:49:00Z')
-      const currentResource = component['resource'] as WritableSignal<Resource | undefined>
-      currentResource.set({ ...currentResource()!, createdAt: creation, updatedAt: update })
+    it("ne supprime rien tant que le builder n'est pas quitté, la navigation pouvant encore être annulée", async () => {
+      const { component, mocks } = await init({ justCreated: true })
 
       await expect(component.canDeactivate()).resolves.toBe(true)
+
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
+    })
+
+    it('ne supprime jamais un exercice ouvert par son adresse, même avec deux dates égales', async () => {
+      const { fixture, component, mocks } = await init()
+
+      await expect(component.canDeactivate()).resolves.toBe(true)
+      fixture.destroy()
+
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
+    })
+
+    it('ne supprime pas un exercice tout juste créé une fois enregistré', async () => {
+      const { fixture, component, mocks } = await init({ justCreated: true })
+
+      await component['save']()
+      await expect(component.canDeactivate()).resolves.toBe(true)
+      fixture.destroy()
+
+      expect(mocks.resourceFileService.update).toHaveBeenCalled()
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
+    })
+
+    it('ne supprime pas un exercice tout juste créé une fois renommé', async () => {
+      const { fixture, component, mocks } = await init({ justCreated: true })
+
+      await component['saveTitle']({ target: { value: 'Nouveau nom' } } as unknown as Event)
+      fixture.destroy()
+
+      expect(mocks.resourceService.update).toHaveBeenCalledWith('resource-id', { name: 'Nouveau nom' })
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
+    })
+
+    it('ne supprime pas un exercice tout juste créé quand la page revient du cache du navigateur', async () => {
+      // La page a été quittée par un chargement complet (« Ouvrir dans l'éditeur ») puis rouverte par
+      // Précédent : l'exercice a pu être modifié ailleurs entre-temps.
+      const { fixture, component, mocks } = await init({ justCreated: true })
+
+      await component['onPageShow']({ persisted: true } as PageTransitionEvent)
+      fixture.destroy()
+
       expect(mocks.resourceService.delete).not.toHaveBeenCalled()
     })
 
@@ -456,14 +502,29 @@ describe('BuilderPage', () => {
       expect(mocks.resourceService.delete).not.toHaveBeenCalled()
     })
 
-    it('supprime la ressource et autorise la sortie si l\'utilisateur choisit "Quitter et supprimer"', async () => {
-      const { component, mocks } = await init()
+    it('autorise la sortie puis supprime la ressource une fois le builder quitté si l\'utilisateur choisit "Quitter et supprimer"', async () => {
+      const { fixture, component, mocks } = await init()
       component['hasUnsavedChanges'].set(true)
       clickButton(mocks, 'Quitter et supprimer')
 
       await expect(component.canDeactivate()).resolves.toBe(true)
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
 
-      expect(mocks.resourceService.delete).toHaveBeenCalledWith(component['resource']())
+      fixture.destroy()
+      expect(mocks.resourceService.delete).toHaveBeenCalledWith(expect.objectContaining({ id: 'resource-id' }))
+    })
+
+    it('ne supprime pas la ressource quand "Quitter et supprimer" est suivi d\'un enregistrement réussi', async () => {
+      const { fixture, component, mocks } = await init()
+      component['hasUnsavedChanges'].set(true)
+      clickButton(mocks, 'Quitter et supprimer')
+      await component.canDeactivate()
+
+      // La navigation a été annulée : l'enseignant reste et enregistre son travail.
+      await component['save']()
+      fixture.destroy()
+
+      expect(mocks.resourceService.delete).not.toHaveBeenCalled()
     })
   })
 
