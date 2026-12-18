@@ -39,19 +39,61 @@ export class WebComponentChangeDetectorService {
    * @param component A webcomponent instance.
    * @param action function to invoke.
    */
-  async ignore<T>(component: WebComponentInstance, action: () => T | Promise<T>) {
-    const suspended = component.$__suspendChanges__$
+  // Async so that an error, even on the synchronous path, rejects the promise the callers catch.
+  async ignore<T>(component: WebComponentInstance, action: () => T | Promise<T>): Promise<T> {
+    // A synchronous action resumes the changes before returning, nested in whatever suspended them
+    // around it (`onChangeState`, during which the component changes its own state). Overlapping
+    // asynchronous actions share the flag: only the first saves it and only the last puts it back,
+    // or a late one would leave the component suspended for good.
+    const depth = component.$__ignoreDepth__$ ?? 0
+    if (depth === 0) {
+      component.$__suspendedBeforeIgnore__$ = component.$__suspendChanges__$
+    }
+    component.$__ignoreDepth__$ = depth + 1
     component.$__suspendChanges__$ = true
 
-    const r = await action()
-
-    if (!component.$__changeDetector__$) {
-      component.$__changeDetector__$ = component.injector.get(ChangeDetectorRef)
+    const end = () => {
+      component.$__ignoreDepth__$ = (component.$__ignoreDepth__$ ?? 1) - 1
+      if (component.$__ignoreDepth__$ === 0) {
+        component.$__suspendChanges__$ = component.$__suspendedBeforeIgnore__$
+      }
+    }
+    const refresh = () => {
+      if (!component.$__changeDetector__$) {
+        component.$__changeDetector__$ = component.injector.get(ChangeDetectorRef)
+      }
+      component.$__changeDetector__$.detectChanges()
     }
 
-    component.$__changeDetector__$.detectChanges()
-    component.$__suspendChanges__$ = suspended
-    return r
+    let result: T | Promise<T>
+    try {
+      result = action()
+    } catch (error) {
+      end()
+      throw error
+    }
+    if (!(result instanceof Promise)) {
+      try {
+        refresh()
+      } finally {
+        end()
+      }
+      return result
+    }
+    return result.then(
+      (value) => {
+        try {
+          refresh()
+        } finally {
+          end()
+        }
+        return value
+      },
+      (error: unknown) => {
+        end()
+        throw error
+      }
+    )
   }
 
   /**

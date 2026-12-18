@@ -124,6 +124,12 @@ export interface WebComponentInstance extends WebComponentHooks<any> {
    * ChangeDetectorRef instance of the component.
    */
   $__changeDetector__$?: ChangeDetectorRef
+
+  /** How many actions of `WebComponentChangeDetectorService.ignore` are running. */
+  $__ignoreDepth__$?: number
+
+  /** The value of `$__suspendChanges__$` before the first running action of `ignore`. */
+  $__suspendedBeforeIgnore__$?: boolean
 }
 
 /**
