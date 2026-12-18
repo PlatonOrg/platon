@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { Optional } from 'typescript-optional'
 import { InjectRepository } from '@nestjs/typeorm'
 import { PartialDeep } from 'type-fest'
 import { EntityManager, FindOptionsRelations, IsNull, Repository } from 'typeorm'
@@ -60,6 +61,19 @@ export class SessionService {
     await this.updateSessionActivityDates(session as unknown as SessionEntity)
     await this.updateSettingsSession(session as unknown as SessionEntity)
     return session
+  }
+
+  /**
+   * Who owns a session and what it belongs to, without its variables nor any side effect: cheap enough
+   * to check each message of a live view.
+   */
+  async findOwnership(id: string): Promise<Optional<Pick<SessionEntity, 'id' | 'userId' | 'activityId' | 'parentId'>>> {
+    return Optional.ofNullable(
+      await this.repository.findOne({
+        where: { id },
+        select: { id: true, userId: true, activityId: true, parentId: true },
+      })
+    )
   }
 
   findAllWithParent(parentId: string): Promise<SessionEntity[]> {

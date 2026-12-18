@@ -26,6 +26,8 @@ import {
   ExercisePlayer,
   getClosingTime,
   isTimeouted,
+  liveRevisionOf,
+  LiveSnapshot,
   NO_COPY_PASTER_CLASS_NAME,
   Player,
   PlayerExercise,
@@ -51,6 +53,7 @@ import { NzPopoverModule } from 'ng-zorro-antd/popover'
 import { PlayerService } from '../../api/player.service'
 import { PLAYER_EDITOR_PREVIEW } from '../../models/player.model'
 import { PlayerExerciseComponent } from '../player-exercise/player-exercise.component'
+import { PlayerLiveIndicatorComponent } from '../player-live-indicator/player-live-indicator.component'
 import { PlayerNavigationComponent } from '../player-navigation/player-navigation.component'
 import { PlayerResultsComponent } from '../player-results/player-results.component'
 import { PlayerSettingsComponent } from '../player-settings/player-settings.component'
@@ -88,6 +91,7 @@ import { ObserveVisibilityDirective } from '@platon/shared/ui'
     SixcodeComponent,
     PlayerResultsComponent,
     PlayerExerciseComponent,
+    PlayerLiveIndicatorComponent,
     PlayerSettingsComponent,
     PlayerNavigationComponent,
     PlayerTerminalLogsComponent,
@@ -208,6 +212,22 @@ export class PlayerActivityComponent implements OnInit, OnDestroy {
   @ViewChild('modalFooter', { static: true }) modalFooter!: TemplateRef<object>
 
   @ViewChildren('playerExercise') playerExerciseComponents!: QueryList<PlayerExerciseComponent>
+
+  /** The exercises on screen with the answers being typed, for whoever watches live. */
+  protected readonly liveSnapshot = (): LiveSnapshot => ({
+    exercises: (this.playerExerciseComponents?.toArray() ?? []).flatMap((component) => {
+      const exercise = component.player
+      if (!exercise) return []
+      const shown = [exercise.form, exercise.statement, JSON.stringify(exercise.feedbacks ?? null), exercise.solution]
+      return [
+        {
+          sessionId: exercise.sessionId,
+          revision: liveRevisionOf(shown.join('\u0000')),
+          answers: component.getAnswers(),
+        },
+      ]
+    }),
+  })
 
   ngOnInit(): void {
     this.calculateAnswerStates(this.player.navigation)

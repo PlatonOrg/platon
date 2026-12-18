@@ -12,13 +12,15 @@ import { PythonSandbox } from './sandboxes/python/python-sandbox'
 import { SandboxService } from './sandboxes/sandbox.service'
 import { FeatureEmailModule } from '@platon/feature/email/server'
 import { FeedbackController } from './feedback/feedback.controller'
+import { PlayerLiveController } from './live/live.controller'
+import { PlayerLiveService } from './live/live.service'
 import { FeedbackService } from './feedback/feedback.service'
 import { FeedbackEntity } from './feedback/feedback.entity'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { UserModule } from '@platon/core/server'
 
 @Module({
-  controllers: [PlayerController, FeedbackController],
+  controllers: [PlayerController, FeedbackController, PlayerLiveController],
   imports: [
     HttpModule,
     DiscoveryModule,
@@ -30,7 +32,7 @@ import { UserModule } from '@platon/core/server'
     UserModule,
     TypeOrmModule.forFeature([FeedbackEntity]),
   ],
-  providers: [PlayerService, NodeSandbox, PythonSandbox, SandboxService, FeedbackService],
+  providers: [PlayerService, NodeSandbox, PythonSandbox, SandboxService, FeedbackService, PlayerLiveService],
   exports: [PlayerService, SandboxService],
 })
 export class FeaturePlayerServerModule {}

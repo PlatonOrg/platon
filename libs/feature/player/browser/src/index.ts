@@ -1,3 +1,4 @@
+export * from './api/player-live.service'
 export * from './api/player.service'
 export * from './components'
 export * from './models/player.model'

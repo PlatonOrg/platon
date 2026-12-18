@@ -1,0 +1,23 @@
+@let current = exercise();
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>{{ current.title }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    @if (current.statement) {
+    <section class="statement">
+      <nge-markdown [data]="current.statement" />
+    </section>
+    } @for (feedback of current.feedbacks ?? []; track $index) { @if (!feedback.content) {
+    <!-- nothing -->
+    } @else if (typeof feedback.content !== 'string') {
+    <wc-foldable-feedback [state]="{ content: feedback.content }"></wc-foldable-feedback>
+    } @else if (feedback.type !== 'none') {
+    <wc-feedback [state]="{ type: feedback.type, content: feedback.content }"></wc-feedback>
+    } }
+    <mat-divider />
+    <section #form class="form" inert>
+      <nge-markdown [data]="current.form" (render)="onRender()" />
+    </section>
+  </mat-card-content>
+</mat-card>

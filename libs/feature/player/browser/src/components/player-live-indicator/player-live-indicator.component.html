@@ -1,0 +1,15 @@
+@if (watched()) {
+<div class="live-indicator" role="img" [attr.aria-label]="label" [matTooltip]="label" tabindex="0">
+  <svg class="eyes" viewBox="0 0 44 20" aria-hidden="true">
+    <g class="eye">
+      <ellipse class="white" cx="11" cy="10" rx="9" ry="7" />
+      <circle class="pupil" cx="11" cy="10" r="3.5" />
+    </g>
+    <g class="eye">
+      <ellipse class="white" cx="33" cy="10" rx="9" ry="7" />
+      <circle class="pupil" cx="33" cy="10" r="3.5" />
+    </g>
+  </svg>
+  <span class="text">Suivi en direct</span>
+</div>
+}

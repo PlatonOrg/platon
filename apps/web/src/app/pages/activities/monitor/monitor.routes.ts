@@ -6,4 +6,8 @@ export default [
     path: ':courseId/:activityId',
     component: CourseActivityMonitorPage,
   },
+  {
+    path: ':courseId/:activityId/live/:activitySessionId',
+    loadComponent: () => import('./live/live.page').then((m) => m.ActivityLivePage),
+  },
 ] as Routes

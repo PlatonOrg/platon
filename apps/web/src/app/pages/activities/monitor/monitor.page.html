@@ -28,6 +28,7 @@
     [results]="context.results.users"
     [groups]="context.results.groups"
     (moderationAction)="onModerationAction($event)"
+    (watch)="watchUser($event.sessionId)"
     (regenerateCode)="onRegenerateCode()"
     [code]="$safeNavigationMigration(context.activity?.code)"
   />

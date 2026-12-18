@@ -226,6 +226,24 @@ export class ActivityService {
     return Optional.ofNullable(activity)
   }
 
+  /**
+   * @internal Unsafe: checks neither visibility nor write permission.
+   * What identifies an activity and who may change it, with its title, without its source nor any side effect.
+   */
+  async findHeader(
+    activityId: string
+  ): Promise<Optional<Pick<ActivityEntity, 'id' | 'courseId' | 'creatorId'> & { title: string }>> {
+    const row = await this.repository
+      .createQueryBuilder('activity')
+      .select('activity.id', 'id')
+      .addSelect('activity.course_id', 'courseId')
+      .addSelect('activity.creator_id', 'creatorId')
+      .addSelect(`COALESCE(activity.source->'variables'->>'title', '')`, 'title')
+      .where('activity.id = :id', { id: activityId })
+      .getRawOne<{ id: string; courseId: string; creatorId: string; title: string }>()
+    return Optional.ofNullable(row)
+  }
+
   /** @internal Unsafe: checks neither visibility nor write permission. */
   async findActivitiesByCourseId(courseId: string): Promise<Optional<ActivityEntity[]>> {
     //without using createQueryBuilder because we need to use the member view and it's not implemented on discord yet.

@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input'
 import { MatFormFieldModule } from '@angular/material/form-field'
 import { MatAutocompleteModule } from '@angular/material/autocomplete'
 import { MatSelectModule } from '@angular/material/select'
+import { MatMenuModule } from '@angular/material/menu'
 import { MatDialog, MatDialogModule } from '@angular/material/dialog'
 import { AddTimeDialogComponent } from './add-time-dialog.component'
 
@@ -46,6 +47,7 @@ export interface ActivityModerationEvent {
     MatAutocompleteModule,
     MatSelectModule,
     MatDialogModule,
+    MatMenuModule,
     ReactiveFormsModule,
   ],
 })
@@ -58,6 +60,8 @@ export class ActivityModerationComponent {
 
   readonly moderationAction = output<ActivityModerationEvent>()
   readonly regenerateCode = output<void>()
+  /** A student to watch live, whose activity is under way. */
+  readonly watch = output<{ userId: string; sessionId: string }>()
 
   protected selectedUsers = new Map<string, string>() // Map<userId, sessionId>
   protected isCodeRevealed = false
@@ -111,6 +115,11 @@ export class ActivityModerationComponent {
 
   protected formatExtraTime(seconds?: number): string {
     return seconds ? `+${Math.round(seconds / 60)} min` : ''
+  }
+
+  protected watchUser(user: UserResults): void {
+    if (!user.activitySessionId || user.terminated) return
+    this.watch.emit({ userId: user.id, sessionId: user.activitySessionId })
   }
 
   toggleUserSelection(userId: string, sessionId: string): void {

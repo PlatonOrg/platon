@@ -1,3 +1,6 @@
+@if (player.activityId) {
+<player-live-indicator [activitySessionId]="player.sessionId" [snapshot]="liveSnapshot" />
+}
 <main>
   @if (!exercises && isSwitchingExercise) {
   <mat-card>

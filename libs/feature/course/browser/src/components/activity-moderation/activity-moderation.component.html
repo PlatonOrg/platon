@@ -155,10 +155,22 @@
           [class.not-started]="!user.activitySessionId"
           (click)="toggleUserSelection(user.id, user.activitySessionId)"
           [title]="user.firstName + ' ' + user.lastName"
+          [matContextMenuTriggerFor]="userMenu"
+          [matContextMenuTriggerData]="{ user }"
         >
           <user-avatar [userIdOrName]="user.id" [showUsername]="'none'" />
           <span class="user-name">{{ user.firstName }} {{ user.lastName }}</span>
-          @if (user.extraTime) {
+          @if (user.activitySessionId && !user.terminated) {
+          <button
+            mat-icon-button
+            class="watch-button"
+            [attr.aria-label]="'Voir en direct l\'activité de ' + user.firstName + ' ' + user.lastName"
+            matTooltip="Voir en direct"
+            (click)="$event.stopPropagation(); watchUser(user)"
+          >
+            <mat-icon>visibility</mat-icon>
+          </button>
+          } @if (user.extraTime) {
           <span class="extra-badge" matTooltip="Temps supplémentaire accordé">{{
             formatExtraTime(user.extraTime)
           }}</span>
@@ -178,3 +190,12 @@
     </mat-card-content>
   </mat-card>
 </div>
+
+<mat-menu #userMenu="matMenu">
+  <ng-template matMenuContent let-user="user">
+    <button mat-menu-item [disabled]="!user.activitySessionId || user.terminated" (click)="watchUser(user)">
+      <mat-icon>visibility</mat-icon>
+      <span>Voir en direct</span>
+    </button>
+  </ng-template>
+</mat-menu>

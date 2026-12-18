@@ -1,0 +1,36 @@
+@let current = info();
+<header class="page-header">
+  @if (current) {
+  <a nz-button nzType="default" [routerLink]="['/activities/monitor', current.courseId, current.activityId]">
+    <i nz-icon nzType="arrow-left"></i>
+    Retour au suivi
+  </a>
+  }
+  <h1 class="page-title">Suivi en direct</h1>
+  @if (current) {
+  <div class="subject">
+    <user-avatar [userIdOrName]="current.userId" />
+    <span class="activity">{{ current.activityTitle }}</span>
+  </div>
+  }
+</header>
+
+<p class="status" [class]="'status status-' + status()" role="status">
+  <span class="dot" aria-hidden="true"></span>
+  @switch (status()) { @case ('loading') { Chargement… } @case ('connecting') { Connexion… } @case ('waiting') { En
+  attente : l'activité n'est pas ouverte de son côté. La vue s'affichera dès son retour. } @case ('live') { En direct,
+  mis à jour à {{ updatedAt() | date : 'HH:mm:ss' }} } @case ('left') { L'activité a été quittée de son côté : dernier
+  état affiché. } @case ('error') {
+  {{ error() }}
+  } }
+</p>
+<p class="note">Des yeux s'affichent en haut de son écran tant que vous regardez, sans dire qui regarde.</p>
+
+@if (status() === 'live' && !exercises().length) {
+<p class="empty">Aucun exercice à l'écran : l'introduction ou les résultats de l'activité sont affichés.</p>
+}
+<div class="exercises" [class.stale]="status() === 'left'">
+  @for (exercise of exercises(); track exercise.sessionId) {
+  <player-live-exercise [exercise]="exercise" [answers]="answers()[exercise.sessionId] ?? {}" />
+  }
+</div>

@@ -490,3 +490,28 @@
     border-color: var(--brand-color-primary);
   }
 }
+
+.watch-button {
+  --mat-icon-button-state-layer-size: 28px;
+
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin-left: auto;
+  line-height: 1;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  + .dot,
+  + .extra-badge {
+    margin-left: 0.25rem;
+  }
+}

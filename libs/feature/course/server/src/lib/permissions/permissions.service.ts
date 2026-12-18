@@ -96,7 +96,10 @@ export class CoursePermissionsService {
     }
   }
 
-  async ensureActivityWritePermission(activity: string | ActivityEntity, req: IRequest): Promise<void> {
+  async ensureActivityWritePermission(
+    activity: string | Pick<ActivityEntity, 'courseId' | 'creatorId'>,
+    req: IRequest
+  ): Promise<void> {
     if (!req.user) {
       throw new ForbiddenResponse('Authentication required')
     }

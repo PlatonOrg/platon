@@ -90,6 +90,17 @@ export class CourseActivityMonitorPage implements OnInit, OnDestroy {
     this.subscribedActivityId = activityId
   }
 
+  /** Opens the live view of a student's activity session in a new tab, the monitor staying open. */
+  protected watchUser(activitySessionId: string): void {
+    const courseId = this.context.course?.id
+    const activityId = this.context.activity?.id
+    if (!courseId || !activityId) return
+    const url = this.router.serializeUrl(
+      this.router.createUrlTree(['/activities/monitor', courseId, activityId, 'live', activitySessionId])
+    )
+    window.open(url, '_blank', 'noopener')
+  }
+
   private updateGradeList(): void {
     if (!this.context.results) return
     this.gradeList = this.context.results.users

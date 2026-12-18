@@ -1,0 +1,74 @@
+.live-indicator {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+
+  border-radius: 999px;
+  background: #1f2937;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+  font-weight: 500;
+  animation: slide-in 250ms ease-out;
+
+  &:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+}
+
+.eyes {
+  width: 36px;
+  height: 18px;
+}
+
+.eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: open 600ms ease-out, blink 6s 2s infinite;
+}
+
+.white {
+  fill: #fff;
+}
+
+.pupil {
+  fill: #1f2937;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes open {
+  from {
+    transform: scaleY(0.05);
+  }
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-indicator,
+  .eye {
+    animation: none;
+  }
+}

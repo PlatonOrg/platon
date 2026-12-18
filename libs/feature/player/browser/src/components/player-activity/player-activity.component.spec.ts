@@ -2,7 +2,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { HttpErrorResponse } from '@angular/common/http'
 import { ActivatedRoute } from '@angular/router'
-import { Subject, of, throwError } from 'rxjs'
+import { NEVER, Subject, of, throwError } from 'rxjs'
 
 import { NzDialogService } from '@platon/core/browser'
 import { NotificationService } from '@platon/feature/notification/browser'
@@ -10,6 +10,7 @@ import { NzModalService } from 'ng-zorro-antd/modal'
 
 import { PlayerActivityComponent } from './player-activity.component'
 import { PlayerService } from '../../api/player.service'
+import { PlayerLiveService } from '../../api/player-live.service'
 import { ActivityPlayer } from '@platon/feature/player/common'
 
 const createPlayer = (overrides: Partial<ActivityPlayer> = {}): ActivityPlayer =>
@@ -54,6 +55,7 @@ describe('PlayerActivityComponent', () => {
       imports: [PlayerActivityComponent],
       providers: [
         { provide: PlayerService, useValue: playerService },
+        { provide: PlayerLiveService, useValue: { watched: () => NEVER, sendSnapshot: jest.fn() } },
         { provide: NotificationService, useValue: { paginate: jest.fn().mockReturnValue(of({ notifications: [] })) } },
         { provide: NzModalService, useValue: { create: jest.fn() } },
         {

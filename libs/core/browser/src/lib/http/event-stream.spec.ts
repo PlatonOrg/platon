@@ -57,9 +57,9 @@ describe('EventStreamClient', () => {
   let ended: boolean
   let subscription: Subscription | undefined
 
-  const open = () => {
+  const open = (options?: { dates?: boolean }) => {
     subscription = TestBed.inject(EventStreamClient)
-      .open('/api/v1/notifications/stream')
+      .open('/api/v1/notifications/stream', options)
       .subscribe({ next: (event) => events.push(event), complete: () => (ended = true) })
   }
 
@@ -150,6 +150,18 @@ describe('EventStreamClient', () => {
       },
     ])
     expect(console.error).toHaveBeenCalled()
+  })
+
+  it('keeps the ISO dates as strings when asked to', async () => {
+    const body = new Body()
+    fetch.mockReturnValue(opened(body))
+    open({ dates: false })
+    await wait()
+
+    body.write('data: {"value":"2026-10-09T12:00:00.000Z"}\n\n')
+    await wait()
+
+    expect(sent()).toEqual([{ kind: 'message', type: 'message', data: { value: '2026-10-09T12:00:00.000Z' } }])
   })
 
   it('waits longer after each failure in a row', async () => {

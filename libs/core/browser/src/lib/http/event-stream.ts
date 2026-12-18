@@ -111,9 +111,10 @@ class EventStreamParser {
 }
 
 /** The event with its JSON data read, or nothing when the data is not JSON. */
-const decode = <T>({ type, data }: RawEvent): StreamMessage<T> | undefined => {
+const decode = <T>({ type, data }: RawEvent, dates: boolean): StreamMessage<T> | undefined => {
   try {
-    return { kind: 'message', type, data: convertIsoDates(JSON.parse(data) as T) }
+    const parsed = JSON.parse(data) as T
+    return { kind: 'message', type, data: dates ? convertIsoDates(parsed) : parsed }
   } catch {
     console.error(`Unreadable event ${type} in a stream`, data)
     return undefined
@@ -135,7 +136,12 @@ export class EventStreamClient {
   private readonly tokens = inject(TokenService)
   private readonly zone = inject(NgZone)
 
-  open<T>(url: string): Observable<StreamEvent<T>> {
+  /**
+   * @param options.dates Whether ISO dates become dates (the default): data typed by someone, whose
+   * strings must stay strings, turns it off.
+   */
+  open<T>(url: string, options: { dates?: boolean } = {}): Observable<StreamEvent<T>> {
+    const dates = options.dates ?? true
     return defer(() => {
       let failures = 0
       let openedAt: number | undefined
@@ -149,7 +155,7 @@ export class EventStreamClient {
         const delay = RECONNECT_DELAYS[Math.min(failures++, RECONNECT_DELAYS.length - 1)]
         return race(timer(withJitter(delay)), fromEvent(window, 'online'))
       }
-      return this.connect<T>(url).pipe(
+      return this.connect<T>(url, dates).pipe(
         tap((event) => {
           if (event.kind === 'opened') openedAt = Date.now()
         }),
@@ -161,11 +167,11 @@ export class EventStreamClient {
     })
   }
 
-  private connect<T>(url: string): Observable<StreamEvent<T>> {
+  private connect<T>(url: string, dates: boolean): Observable<StreamEvent<T>> {
     return from(this.tokens.token()).pipe(
       switchMap((token) => {
         if (!token) throw new SessionEnded()
-        return this.request<T>(url, token.accessToken)
+        return this.request<T>(url, token.accessToken, dates)
       }),
       catchError((error: unknown) =>
         error instanceof TokenExpired
@@ -174,7 +180,7 @@ export class EventStreamClient {
               catchError((failure: unknown) =>
                 throwError(() => (sessionIsOver(failure) ? new SessionEnded() : failure))
               ),
-              switchMap((token) => this.request<T>(url, token.accessToken))
+              switchMap((token) => this.request<T>(url, token.accessToken, dates))
             )
           : throwError(() => error)
       )
@@ -182,7 +188,7 @@ export class EventStreamClient {
   }
 
   /** The events of one connection: it ends with the response, and is cancelled on unsubscribe. */
-  private request<T>(url: string, accessToken: string): Observable<StreamEvent<T>> {
+  private request<T>(url: string, accessToken: string, dates: boolean): Observable<StreamEvent<T>> {
     return new Observable<StreamEvent<T>>((subscriber) => {
       const abort = new AbortController()
       const next = (event: StreamEvent<T>) => this.zone.run(() => subscriber.next(event))
@@ -221,7 +227,7 @@ export class EventStreamClient {
                 if (done) return
                 listen()
                 for (const raw of parser.push(decoder.decode(value, { stream: true }))) {
-                  const event = decode<T>(raw)
+                  const event = decode<T>(raw, dates)
                   if (event) next(event)
                 }
                 return pump()
