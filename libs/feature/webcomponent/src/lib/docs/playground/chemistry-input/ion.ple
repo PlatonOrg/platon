@@ -1,0 +1,33 @@
+# Formule d'un ion : l'aperçu montre l'indice et la charge pendant la frappe
+sandbox = "python"
+
+title = "Formule de l'ion sulfate"
+
+formule = :wc-chemistry-input
+formule.placeholder = "par exemple NO3^-"
+
+statement ==
+Écrivez la formule de l'**ion sulfate** (un atome de soufre, quatre atomes d'oxygène, deux charges négatives).
+
+Notation : `^2-` pour une charge (ou des signes répétés : `--`), les indices sont des chiffres collés.
+==
+
+form ==
+{{ formule }}
+==
+
+grader == #!lang=py
+import re
+
+saisie = re.sub(r"\s+", "", formule.get("value") or "")
+# les trois écritures de la même charge acceptées par la notation : ^2-, ^-2 et --
+if saisie in ("SO4^2-", "SO4^-2", "SO4--"):
+    grade = 100
+    feedback = {"type": "success", "content": "Bravo : $SO_4^{2-}$."}
+elif saisie.startswith("SO4"):
+    grade = 0
+    feedback = {"type": "error", "content": "Les atomes sont bons, mais pas la charge."}
+else:
+    grade = 0
+    feedback = {"type": "error", "content": "Ce n'est pas la formule de l'ion sulfate."}
+==

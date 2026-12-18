@@ -1,0 +1,73 @@
+# Équilibrer une équation : l'élève écrit l'équation entière, avec ses coefficients
+sandbox = "python"
+
+title = "Combustion du méthane"
+
+equation = :wc-chemistry-input
+equation.mode = "equation"
+equation.value = "CH4 + O2 -> CO2 + H2O"
+
+statement ==
+Équilibrez l'équation de la combustion du méthane, avec les **plus petits coefficients entiers**.
+==
+
+form ==
+{{ equation }}
+==
+
+grader == #!lang=py
+import re
+from collections import Counter
+from math import gcd
+
+
+def atomes(formule):
+    """Atomes d'une formule sans parenthèses ni charge (suffisant pour cet exercice)."""
+    compte = Counter()
+    for element, nombre in re.findall(r"([A-Z][a-z]?)(\d*)", formule):
+        compte[element] += int(nombre or 1)
+    return compte
+
+
+def membre(texte):
+    """'2H2 + O2' -> [(2, 'H2'), (1, 'O2')] ; le '+' séparateur est entouré d'espaces."""
+    termes = []
+    for terme in re.split(r"\s+\+\s+", texte.strip()):
+        m = re.match(r"^(\d*)\s*(\S+)$", terme.strip())
+        if not m:
+            return None
+        termes.append((int(m.group(1) or 1), m.group(2)))
+    return termes
+
+
+grade = 0
+saisie = equation.get("value") or ""
+cotes = saisie.split("->")
+reactifs, produits = (membre(cotes[0]), membre(cotes[1])) if len(cotes) == 2 else (None, None)
+
+if not reactifs or not produits:
+    feedback = {"type": "error", "content": "L'équation doit avoir la forme « réactifs -> produits »."}
+elif sorted(f for _, f in reactifs) != ["CH4", "O2"] or sorted(f for _, f in produits) != ["CO2", "H2O"]:
+    feedback = {"type": "error", "content": "Gardez les espèces de l'énoncé : CH4, O2, CO2 et H2O."}
+elif min(c for c, _ in reactifs + produits) < 1:
+    feedback = {"type": "error", "content": "Un coefficient vaut au moins 1."}
+else:
+    def bilan(termes):
+        total = Counter()
+        for coefficient, formule in termes:
+            for element, nombre in atomes(formule).items():
+                total[element] += coefficient * nombre
+        return total
+
+    coefficients = [c for c, _ in reactifs + produits]
+    pgcd = 0
+    for c in coefficients:
+        pgcd = gcd(pgcd, c)
+    if bilan(reactifs) != bilan(produits):
+        feedback = {"type": "error", "content": "L'équation n'est pas équilibrée : comptez chaque atome des deux côtés."}
+    elif pgcd != 1:
+        feedback = {"type": "warning", "content": "Équilibrée, mais les coefficients peuvent être simplifiés."}
+    else:
+        grade = 100
+        feedback = {"type": "success", "content": "Bravo : $CH_4 + 2O_2 \\rightarrow CO_2 + 2H_2O$."}
+==
